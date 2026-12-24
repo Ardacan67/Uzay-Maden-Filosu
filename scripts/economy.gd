@@ -1,18 +1,24 @@
 extends RefCounted
 
 const NAMES := ["Lazer Sondaj", "Madenci Drone", "Nakliye Mekiği", "Eritme Rafinerisi",
-	"Asteroit Yakalayıcı", "Dyson Hasat Halkası", "Tıklama Gücü", "Kritik Şansı", "Otomasyon Hızı"]
-const BASE := [25, 200, 1800, 15000, 150000, 1500000, 65, 240, 900]
-const RATE := [2, 14, 110, 900, 8500, 82000]
-const LIMIT := [1500, 1500, 1500, 1500, 1500, 1500, 180, 15, 180]
+	"Asteroit Yakalayıcı", "Dyson Hasat Halkası", "Tıklama Gücü", "Kritik Şansı", "Otomasyon Hızı",
+	"Kobalt Kruvazörü", "Plazma Ocağı", "İyon Filosu", "Yıldız Dövümhanesi",
+	"Nötron Sondası", "Tekillik İstasyonu", "Kritik Hasar", "Cevher Aktarımı", "Derin Uzay Lojistiği"]
+# Preserve the original nine save slots.
+const UNITS := [0,1,2,3,4,5,9,10,11,12,13,14]
+const UPGRADES := [6,7,8,15,16,17]
+const GROWTH := [2.1, 2.35, 3.2, 5.0, 6.0, 7.0]
+const BASE := [25, 200, 1800, 15000, 150000, 1500000, 65, 240, 900, 45e6, 1.8e9, 90e9, 5e12, 350e12, 30e15, 8000, 75000, 30e6]
+const RATE := [2, 14, 110, 900, 8500, 82000, 0, 0, 0, 400000, 9e6, 240e6, 8e9, 340e9, 16e12]
+const LIMIT := [1500, 1500, 1500, 1500, 1500, 1500, 180, 15, 180, 1500,1500,1500,1500,1500,1500, 10, 10, 15]
 const SUFFIX := ["", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc"]
-const THRESHOLD := 10_000_000.0
+const THRESHOLD := 250_000_000.0
 const OFFLINE_LIMIT := 8 * 3600
-const CRIT := 5
+var cycles := 0
 var credits := 30.0
 var earned := 0.0
 var quantum := 0
-var levels := [0, 0, 0, 0, 0, 0, 0, 0, 0]
+var levels := [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
 
 static func fmt(value: float) -> String:
 	var unit := 0
@@ -24,50 +30,59 @@ static func fmt(value: float) -> String:
 	return number.trim_suffix(".0") + suffix
 
 func sector() -> int:
-	for i in range(5, -1, -1):
-		if levels[i] > 0:
+	for i in range(UNITS.size()-1, -1, -1):
+		if levels[UNITS[i]] > 0:
 			return i + 1
 	return 0
 
 func unlocked(i: int) -> bool:
-	return i == 0 or i >= 6 or levels[i - 1] > 0
+	return i in UPGRADES or i == 0 or levels[UNITS[UNITS.find(i)-1]] > 0
 
 func multiplier() -> float:
-	return 1.0 + quantum * 0.5
+	return 1.0 + 0.3 * log(1.0 + quantum) / log(2.0)
+
+func critical() -> int:
+	return 5 + int(levels[15])
+
+func target() -> float:
+	return THRESHOLD * pow(20, mini(8, cycles)) * (1 + maxi(0, cycles-8))
+
+func required_sector() -> int:
+	return mini(12, 7 + cycles)
 
 func chance() -> int:
 	return 5 + 3 * int(levels[7])
 
 func speed() -> float:
-	return pow(1.4, levels[8])
+	return 1.0 + 0.25 * levels[8]
 
 static func milestone(level: int) -> float:
 	# 25, 50, 100, 200, 300, ...
 	return pow(2, int(level >= 25) + int(level >= 50) + floori(level / 100.0))
 
 func production(i: int, level: int) -> float:
-	return RATE[i] * level * milestone(level) * speed() * multiplier()
+	return RATE[i] * level * milestone(level) * speed() * multiplier() * (1 + levels[17] * .15 if i >= 9 else 1)
 
 func income() -> float:
 	var total := 0.0
-	for i in 6:
+	for i in UNITS:
 		total += production(i, levels[i])
 	return total
 
 func power() -> float:
-	return 5.0 * pow(1.65, levels[6]) * multiplier() + income() * 0.05
+	return 5.0 * pow(1.65, levels[6]) * multiplier() + income() * (.02 + .003 * levels[16])
 
 func gain(amount: float) -> void:
 	credits += amount
 	earned += amount
 
 func mine(critical: bool) -> float:
-	var amount := power() * (CRIT if critical else 1)
+	var amount := power() * (self.critical() if critical else 1)
 	gain(amount)
 	return amount
 
 func cost(i: int, count: int) -> float:
-	var ratio := 1.15 if i < 6 else [2.1, 2.35, 2.6][i - 6] as float
+	var ratio: float = 1.15 if i in UNITS else GROWTH[UPGRADES.find(i)]
 	var first: float = BASE[i] * pow(ratio, levels[i])
 	return ceil(first * (pow(ratio, count) - 1.0) / (ratio - 1.0) - 0.000001)
 
@@ -98,13 +113,16 @@ func buy(i: int, mode: int) -> bool:
 	return true
 
 func reward() -> int:
-	return mini(1_000_000_000 - quantum, int(sqrt(minf(earned / THRESHOLD, 1e18))))
+	if sector() < required_sector() or earned < target():
+		return 0
+	return 1 + mini(2, floori(log(earned / target()) / log(10.0)))
 
 func prestige() -> bool:
 	var points := reward()
 	if points <= 0:
 		return false
 	quantum += points
+	cycles += 1
 	levels.fill(0)
 	credits = 30.0
 	earned = 0.0
@@ -116,25 +134,29 @@ func offline(seconds: float) -> float:
 	return amount
 
 func snapshot(now: float) -> Dictionary:
-	return {"v": 1, "credits": credits, "earned": earned, "quantum": quantum,
+	return {"v": 2, "cycles": cycles, "credits": credits, "earned": earned, "quantum": quantum,
 		"levels": levels.duplicate(), "time": now}
 
 static func valid_number(n: Variant, limit: float) -> bool:
 	return (n is float or n is int) and is_finite(n) and n >= 0 and n <= limit
 
 func restore(data: Dictionary) -> bool:
-	if data.get("v") != 1 or not data.get("levels") is Array or data.levels.size() != 9:
+	if (data.get("v") != 1 and data.get("v") != 2) or not data.get("levels") is Array or data.levels.size() != (9 if data.v == 1 else 18):
 		return false
 	if not valid_number(data.get("credits"), 1e130) or not valid_number(data.get("earned"), 1e130):
 		return false
 	if not valid_number(data.get("time"), 1e12) or not valid_number(data.get("quantum"), 1e9):
 		return false
-	for i in 9:
+	for i in data.levels.size():
 		if not valid_number(data.levels[i], LIMIT[i]):
 			return false
+	if not valid_number(data.get("cycles", 0), 1e8):
+		return false
+	cycles = int(data.get("cycles", 0))
+	levels.fill(0)
 	credits = data.credits
 	earned = data.earned
 	quantum = int(data.quantum)
-	for i in 9:
+	for i in data.levels.size():
 		levels[i] = int(data.levels[i])
 	return true

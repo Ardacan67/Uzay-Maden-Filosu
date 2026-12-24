@@ -4,7 +4,36 @@ const Economy := preload("res://scripts/economy.gd")
 const Storage := preload("res://scripts/storage.gd")
 const Space := preload("res://scripts/space.gd")
 const SECTORS := ["Orion Kuşağı", "Vega Geçidi", "Atlas Bulutsusu", "Sirius Yörüngesi",
-	"Nova Çekirdeği", "Andromeda Hattı", "Dyson Sistemi"]
+	"Nova Çekirdeği", "Andromeda Hattı", "Dyson Sistemi", "Kobalt Denizi", "Vela Yarığı",
+	"İyon Fırtınası", "Titan Ocağı", "Pulsar Sınırı", "Olay Ufku"]
+var menu := true
+var english := false
+var offset := Vector2.ZERO
+
+func layout() -> void:
+	offset = ((size - Vector2(1440,900)) / 2).round()
+	space.position = offset
+	hud.position = offset
+	hud.queue_redraw()
+	queue_redraw()
+
+func _draw() -> void:
+	draw_texture_rect(Space.BELT, Rect2(Vector2.ZERO, size), false)
+	draw_rect(Rect2(Vector2.ZERO, size), Color("05091a70"))
+
+func fullscreen() -> bool:
+	return get_window().mode in [Window.MODE_FULLSCREEN, Window.MODE_EXCLUSIVE_FULLSCREEN]
+
+func toggle_screen() -> void:
+	get_window().mode = Window.MODE_WINDOWED if fullscreen() else Window.MODE_FULLSCREEN
+	save_game()
+
+func localize(tr_text: String, en_text: String) -> String:
+	return en_text if english else tr_text
+
+func title() -> void:
+	get_window().title = localize("Derin Uzay Madenciliği", "Deep Space Mining")
+
 var game := Economy.new()
 var space := Space.new()
 var sound := preload("res://scripts/sound.gd").new()
@@ -25,19 +54,25 @@ func _ready() -> void:
 	add_child(sound)
 	hud.ui = self
 	add_child(hud)
-	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	space.visible = false
+	resized.connect(layout)
+	layout()
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	last_update = Time.get_unix_time_from_system()
 	for data in Storage.read():
 		if game.restore(data):
+			english = data.get("english", false)
+			if data.get("fullscreen", false) and not OS.has_feature("web"):
+				get_window().mode = Window.MODE_FULLSCREEN
 			sound.enabled = data.get("audio", true) != false
 			space.motion = data.get("motion", true) != false
 			space.set_sector(game.sector())
 			var away := last_update - float(data.time)
 			var bonus := game.offline(away)
 			if away > 10 and bonus > 0:
-				toast("Çevrimdışı kazanç   +" + Economy.fmt(bonus) + " kredi", 5)
+				toast(localize("Çevrimdışı kazanç   +","Offline income   +") + Economy.fmt(bonus) + localize(" kredi", " credits"), 5)
 			break
+	title()
 	loaded = true
 	save_game()
 
@@ -45,6 +80,8 @@ func save_game() -> void:
 	if not loaded:
 		return
 	var data := game.snapshot(last_update)
+	data.english = english
+	data.fullscreen = fullscreen()
 	data.audio = sound.enabled
 	data.motion = space.motion
 	save_ok = Storage.write(data)
@@ -64,7 +101,7 @@ func _process(delta: float) -> void:
 	if gap > 2.0:
 		var bonus := game.offline(gap)
 		if bonus > 0:
-			toast("Çevrimdışı kazanç   +" + Economy.fmt(bonus) + " kredi")
+			toast(localize("Çevrimdışı kazanç   +","Offline income   +") + Economy.fmt(bonus) + localize(" kredi", " credits"))
 		save_game()
 	else:
 		# Idle earnings follow wall time even if a background tab throttles frames.
@@ -72,7 +109,10 @@ func _process(delta: float) -> void:
 		elapsed += maxf(0, gap)
 	if elapsed >= 5:
 		save_game()
-	notice_time -= delta
+	if menu and space.motion and dialog == "":
+		hud.queue_redraw()
+	if not menu:
+		notice_time -= delta
 	refresh += delta
 	if refresh >= .08:
 		hud.queue_redraw()
@@ -90,7 +130,7 @@ func _hits_ore(pos: Vector2) -> bool:
 	return space.stone.is_pixel_opaque(local)
 
 func action_at(pos: Vector2) -> String:
-	if dialog == "" and _hits_ore(pos):
+	if not menu and dialog == "" and _hits_ore(pos):
 		return "mine"
 	for action in hud.zones:
 		if hud.zones[action].has_point(pos):
@@ -99,22 +139,27 @@ func action_at(pos: Vector2) -> String:
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
-		var action := action_at(event.position)
+		var action := action_at(event.position - offset)
 		if hud.hover != action:
 			hud.hover = action
 			space.hover = action == "mine"
 			mouse_default_cursor_shape = CURSOR_POINTING_HAND if action != "" else CURSOR_ARROW
 			hud.queue_redraw()
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-		activate(action_at(event.position), event.position)
+		activate(action_at(event.position - offset), event.position - offset)
 		accept_event()
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event.is_pressed() and not event.is_echo():
-		if event.keycode == KEY_ESCAPE:
+		if event.keycode == KEY_F11:
+			toggle_screen()
+		elif event.keycode == KEY_ESCAPE and dialog == "":
+			menu = not menu
+			space.visible = not menu
+		elif event.keycode == KEY_ESCAPE:
 			dialog = ""
 		elif event.keycode == KEY_SPACE and dialog == "":
-			activate("mine", Space.CENTER)
+			activate("start" if menu else "mine", Space.CENTER)
 		hud.queue_redraw()
 
 func activate(action: String, pos := Vector2.ZERO) -> void:
@@ -125,8 +170,18 @@ func activate(action: String, pos := Vector2.ZERO) -> void:
 			space.impact(crit)
 			sound.cue("crit" if crit else "mine")
 			popup(pos, value, crit)
-		"fleet", "upgrades":
-			tab = int(action == "upgrades")
+		"start":
+			menu = false
+			space.visible = true
+			sound.cue("jump")
+		"language":
+			english = not english
+			title()
+			save_game()
+		"screen":
+			toggle_screen()
+		"fleet", "deep", "upgrades":
+			tab = ["fleet", "deep", "upgrades"].find(action)
 		"x1", "x10", "MAX":
 			mode = int(action.trim_prefix("x")) if action != "MAX" else 0
 		"audio":
@@ -153,15 +208,16 @@ func activate(action: String, pos := Vector2.ZERO) -> void:
 				mode = 1
 				dialog = ""
 				save_game()
-				toast("Galaksi devri tamamlandı  •  Kuantum ×" + Economy.fmt(game.multiplier()))
+				toast(localize("Galaksi devri tamamlandı  •  Kuantum ×","Galaxy reset  •  Quantum ×") + Economy.fmt(game.multiplier()))
 		_:
 			if action.begins_with("buy_"):
+				hud.pulse(action)
 				purchase(int(action.trim_prefix("buy_")))
 	hud.queue_redraw()
 
 func purchase(i: int) -> void:
 	if not game.unlocked(i):
-		toast("Önce " + Economy.NAMES[i-1] + " satın al")
+		toast(localize("Önce %s satın al", "Buy %s first") % hud.translate_text(Economy.NAMES[Economy.UNITS[Economy.UNITS.find(i)-1]]))
 		return
 	var old_sector := game.sector()
 	var previous := Economy.milestone(game.levels[i])
@@ -171,11 +227,11 @@ func purchase(i: int) -> void:
 	if game.sector() > old_sector:
 		space.set_sector(game.sector())
 		sound.cue("jump")
-		toast("Yeni sektör   •   " + SECTORS[game.sector()])
+		toast(localize("Yeni sektör   •   ","New sector   •   ") + hud.translate_text(SECTORS[game.sector()]))
 	else:
 		sound.cue("buy")
-		if i < 6 and Economy.milestone(game.levels[i]) > previous:
-			toast("%s   •   Üretim ×%s" % [Economy.NAMES[i], Economy.fmt(Economy.milestone(game.levels[i]))])
+		if i in Economy.UNITS and Economy.milestone(game.levels[i]) > previous:
+			toast(localize("%s   •   Üretim ×%s","%s   •   Output ×%s") % [hud.translate_text(Economy.NAMES[i]), Economy.fmt(Economy.milestone(game.levels[i]))])
 	save_game()
 
 func popup(pos: Vector2, value: float, critical: bool) -> void:
@@ -187,9 +243,9 @@ func popup(pos: Vector2, value: float, critical: bool) -> void:
 	label.add_theme_color_override("font_outline_color", Color("100c29"))
 	label.add_theme_constant_override("outline_size", 9)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.text = ("CRIT x5!\n" if critical else "") + "+" + Economy.fmt(value)
+	label.text = (localize("KRİTİK ×%d!\n","CRIT ×%d!\n") % game.critical() if critical else "") + "+" + Economy.fmt(value)
 	label.size = Vector2(260, 100)
-	label.position = pos + Vector2(randf_range(-182, -78), -90 if critical else -52)
+	label.position = offset + pos + Vector2(randf_range(-182, -78), -90 if critical else -52)
 	add_child(label)
 	var tween := create_tween()
 	tween.tween_property(label, "position:y", label.position.y - (120 if space.motion else 18), .77)
