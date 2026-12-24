@@ -1,8 +1,8 @@
-# Uzay Maden Filosu
+# Derin Uzay Madenciliği
 
-Asteroiti kaz, altı kademeli filonu kur ve her Galaksi Devri ile kalıcı bir Kuantum Çarpanı kazan. Türkçe, tek ekranlı 2D clicker/idle oyunu. Godot 4 ve GDScript ile geliştirildi.
+Asteroiti kaz, 12 kademeli filonu kur ve her Galaksi Devri ile kalıcı bir Kuantum Çarpanı kazan. Türkçe ve İngilizce, tek ekranlı 2D clicker/idle oyunu. Godot 4 ve GDScript ile geliştirildi.
 
-![Orion Kuşağı ve filo mağazası](docs/oyun.png)
+![Giriş menüsü](docs/oyun.png)
 
 ## Godot ile çalıştırma
 
@@ -14,12 +14,15 @@ Test edilen sürüm **Godot 4.7.2 Standard**. Ek eklenti gerekmiyor. Sonraki gü
 
 ## İlk tur
 
+- Ana menüden **Ayarlar** ile dili ve tam ekranı değiştir. **F11** tam ekranı açıp kapatır. **Esc** oyun ile ana menü arasında geçiş yapar. Godot editörü oyunu gömülü çalıştırıyorsa tam ekran için ayrı pencere modunu kullan.
+
 - Farenin sol tuşuyla asteroite tıkla veya **Boşluk** tuşuna bas. Başlangıçta her vuruş 5 kredi verir. %5 ihtimalle 5 kat kritik vuruş yaparsın.
 - 30 kredinin 25’iyle **Lazer Sondaj** al. Otomatik üretim saniyede 2 krediyle başlar. Her yeni tesis türü bir sektör ve sonraki tesisin kilidini açar.
 - Mağazada **x1**, **x10** veya bütçene göre **MAX** seç. Satırdaki fiyat ve ek üretim seçili adede göre değişir. Her tesis seviyesinde fiyat %15 artar. Üretim 25, 50 ve 100. seviyelerde, sonrasında her 100 seviyede ikiye katlanır.
-- **Geliştirmeler** sekmesinde tıklama gücünü, kritik şansını ve otomasyon hızını artır. Tıklama başına ayrıca saniyelik gelirin %5’ini alırsın.
-- Bir turda toplam 10 milyon kredi kazandığında **Galaksi Devri** açılır. Harcamalar ilerlemeyi azaltmaz. 10M, 40M ve 90M eşiklerinde sırasıyla +0.5, +1 ve +1.5 kalıcı çarpan kazanırsın. Onay verirsen tesisler ve geliştirmeler sıfırlanır, 30 kredi ile yeniden başlarsın.
-- **Esc** açık pencereyi kapatır. Ayarlardan sesi ve hareketi kapatabilir, elle kayıt alabilirsin.
+- İlk altı kademenin ardından **Derin Uzay** sekmesindeki altı tesise geç. **Geliştirmeler** sekmesinde tıklama gücü, kritik şansı, otomasyon, kritik hasar, cevher aktarımı ve derin uzay lojistiği var. Tıklama başına saniyelik gelirin %2’sini ek olarak alırsın. Cevher aktarımı bu payı artırır.
+- İlk **Galaksi Devri** için tur boyunca 250 milyon kredi kazan ve Kobalt Kruvazörü al. Sonraki hedefler 5 milyar ve 100 milyar. Harcamalar ilerlemeyi azaltmaz. Gereken tesis her turda bir kademe ilerler, son tesiste sabitlenir.
+- Hedefi tutturduğunda 1, hedefin 10 katında 2, 100 katında 3 kuantum puanı kazanırsın. Kalıcı çarpan puan biriktikçe daha yavaş artar. Onay verirsen tesisler ve geliştirmeler sıfırlanır, 30 kredi ile yeniden başlarsın.
+- Eski kayıtlarda puanlar ve seviyeler korunur. Yeni dengeyle çarpan yeniden hesaplanır. Eski sürüm tur sayısını kaydetmediği için yeni hedef dizisi ilk hedeften başlar.
 
 ## Kayıt ve web
 

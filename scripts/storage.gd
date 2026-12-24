@@ -10,7 +10,11 @@ static func read() -> Array:
 		var raw = JavaScriptBridge.eval("try { localStorage.getItem('%s') } catch(e) { null }" % KEY)
 		if raw is String:
 			records.append(JSON.parse_string(raw))
-	for path in [PATH, PATH + ".bak"]:
+	var paths := [PATH, PATH + ".bak"]
+	if OS.has_feature("linux"):
+		var legacy := OS.get_data_dir().path_join("godot/app_userdata/Uzay Maden Filosu/filo_v1.json")
+		paths.append_array([legacy, legacy + ".bak"])
+	for path in paths:
 		if FileAccess.file_exists(path):
 			records.append(JSON.parse_string(FileAccess.get_file_as_string(path)))
 	var valid := records.filter(func(record): return record is Dictionary and record.get("time") is float)

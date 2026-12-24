@@ -4,7 +4,7 @@ const CENTER := Vector2(460, 458)
 const BELT := preload("res://art/belt.png")
 const ORE := preload("res://art/ore.png")
 const RUBBLE := preload("res://art/rubble.png")
-const TINT := ["7abaff", "42eaff", "52ffb0", "ffe967", "ff8a50", "ff63bc", "bb7aff"]
+const TINT := ["7abaff", "42eaff", "52ffb0", "ffe967", "ff8a50", "ff63bc", "bb7aff","60b7ff","fa7939","50eaff","ffc26d","aa83ff","ff5c96"]
 var ships := []
 var sector := 0
 var t := 0.0
@@ -19,10 +19,10 @@ var rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	for i in 6:
+	for i in 12:
 		ships.append(load("res://art/unit%d.png" % i))
 	rng.seed = 918273
-	for i in 120:
+	for i in 200:
 		stars.append(Vector2(rng.randf_range(0, 920), rng.randf_range(100, 880)))
 	glow = GradientTexture2D.new()
 	glow.width = 256
@@ -55,7 +55,7 @@ void fragment(){
 
 func set_sector(index: int) -> void:
 	sector = index
-	stone.material.set_shader_parameter("hue", [0., .16, 1.3, 2.2, 2.85, -1.46, -.68][sector])
+	stone.material.set_shader_parameter("hue", [0., .16, 1.3, 2.2, 2.85, -1.46, -.68, 3.6, .35, 2.6, -.24, -1.95, -1.05][sector])
 
 func impact(critical: bool) -> void:
 	flash = 1.6 if critical else 1.0
@@ -89,14 +89,15 @@ func orbit(a: float, r: float) -> Vector2:
 func ship(i: int, pos: Vector2, size: float) -> void:
 	var nozzle := pos + Vector2(-.27, .27) * size if i == 2 else pos + Vector2(0, .18) * size
 	halo(nozzle, 39 + sin(t * 9) * 5, Color(.1, .66, 1, .6))
-	if i in [0, 1, 4] and sector > 0:
+	if i in [0, 1, 4, 8, 10] and sector > 0:
 		var target := CENTER + (pos - CENTER).normalized() * 133
 		draw_line(pos, target, Color(.1,.68,1,.23), 6, true)
 		draw_line(pos, target, Color(.4,1,1,.8 + .2 * sin(t * 12)), 1.5, true)
 	draw_texture_rect(ships[i], Rect2(pos - Vector2.ONE * size * .5, Vector2.ONE * size), false)
 
 func _draw() -> void:
-	draw_texture_rect(BELT, Rect2(0, 100, 920, 800), false)
+	var pad := position
+	draw_texture_rect(BELT, Rect2(-pad.x, -pad.y, 920 + 2*pad.x, 900 + pad.y * 2), false)
 	var accent := Color(TINT[sector])
 	halo(CENTER, 400, Color(accent, .20 + sector * .045))
 	for i in 58 + sector * 10:
