@@ -2,20 +2,24 @@ extends Control
 
 const Economy := preload("res://scripts/economy.gd")
 const Storage := preload("res://scripts/storage.gd")
-const Space := preload("res://scripts/space.gd")
+const BELT := preload("res://art/belt.png")
+var motion := true
+var menu_time := 0.0
+var start_error := false
 var menu := true
 var english := false
 var offset := Vector2.ZERO
 
 func layout() -> void:
 	offset = ((size - Vector2(1440,900)) / 2).round()
-	space.position = offset
+	if space:
+		space.position = offset
 	hud.position = offset
 	hud.queue_redraw()
 	queue_redraw()
 
 func _draw() -> void:
-	draw_texture_rect(Space.BELT, Rect2(Vector2.ZERO, size), false)
+	draw_texture_rect(BELT, Rect2(Vector2.ZERO, size), false)
 	draw_rect(Rect2(Vector2.ZERO, size), Color("05091a70"))
 
 func fullscreen() -> bool:
@@ -32,7 +36,7 @@ func title() -> void:
 	get_window().title = localize("Derin Uzay Madenciliği", "Deep Space Mining")
 
 var game := Economy.new()
-var space := Space.new()
+var space
 var sound := preload("res://scripts/sound.gd").new()
 var hud := preload("res://scripts/hud.gd").new()
 var mode := 1
@@ -47,11 +51,9 @@ var loaded := false
 var last_update := 0.0
 
 func _ready() -> void:
-	add_child(space)
 	add_child(sound)
 	hud.ui = self
 	add_child(hud)
-	space.visible = false
 	resized.connect(layout)
 	layout()
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -62,8 +64,7 @@ func _ready() -> void:
 			if data.get("fullscreen", false) and not OS.has_feature("web"):
 				get_window().mode = Window.MODE_FULLSCREEN
 			sound.enabled = data.get("audio", true) != false
-			space.motion = data.get("motion", true) != false
-			space.set_sector(game.sector())
+			motion = data.get("motion", true) != false
 			var away := last_update - float(data.time)
 			var bonus := game.offline(away)
 			if away > 10 and bonus > 0:
@@ -80,7 +81,7 @@ func save_game() -> void:
 	data.english = english
 	data.fullscreen = fullscreen()
 	data.audio = sound.enabled
-	data.motion = space.motion
+	data.motion = motion
 	save_ok = Storage.write(data)
 	elapsed = 0
 
@@ -108,7 +109,8 @@ func _process(delta: float) -> void:
 		elapsed += maxf(0, gap)
 	if elapsed >= 5:
 		save_game()
-	if menu and space.motion and dialog == "":
+	if menu and motion and dialog == "":
+		menu_time += delta
 		hud.queue_redraw()
 	if not menu:
 		notice_time -= delta
@@ -128,7 +130,7 @@ var origin := Vector2.ZERO
 var previous_point := Vector2.ZERO
 
 func action_at(pos: Vector2) -> String:
-	if not menu and dialog == "" and pos.distance_to(Space.CENTER) <= Space.RADIUS:
+	if not menu and dialog == "" and pos.distance_to(space.CENTER) <= space.RADIUS:
 		return "mine"
 	for action in hud.zones:
 		if hud.zones[action].has_point(pos):
@@ -173,12 +175,18 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		if event.keycode == KEY_F11:
 			toggle_screen()
 		elif event.keycode == KEY_ESCAPE and dialog == "":
-			menu = not menu
-			space.visible = not menu
+			if menu:
+				activate("start")
+			else:
+				menu = true
+				space.visible = false
 		elif event.keycode == KEY_ESCAPE:
 			dialog = ""
 		elif event.keycode == KEY_SPACE and dialog == "":
-			activate("start" if menu else "mine", Space.CENTER)
+			if menu:
+				activate("start")
+			else:
+				activate("mine", space.CENTER)
 		hud.queue_redraw()
 
 func activate(action: String, pos := Vector2.ZERO) -> void:
@@ -190,6 +198,18 @@ func activate(action: String, pos := Vector2.ZERO) -> void:
 			sound.cue("crit" if crit else "mine")
 			popup(pos, value, crit)
 		"start":
+			if not space:
+				var scene_script := load("res://scripts/space.gd") as GDScript
+				if not scene_script or not scene_script.can_instantiate():
+					start_error = true
+					hud.queue_redraw()
+					return
+				space = scene_script.new()
+				space.motion = motion
+				space.position = offset
+				add_child(space)
+				move_child(space,0)
+				space.set_sector(game.sector())
 			menu = false
 			space.visible = true
 			sound.cue("jump")
@@ -208,7 +228,9 @@ func activate(action: String, pos := Vector2.ZERO) -> void:
 			sound.cue("buy")
 			save_game()
 		"motion":
-			space.motion = not space.motion
+			motion = not motion
+			if space:
+				space.motion = motion
 			save_game()
 		"settings", "prestige":
 			dialog = action
@@ -266,6 +288,6 @@ func popup(pos: Vector2, value: float, critical: bool) -> void:
 	label.position = offset + pos + Vector2(randf_range(-182, -78), -90 if critical else -52)
 	add_child(label)
 	var tween := create_tween()
-	tween.tween_property(label, "position:y", label.position.y - (120 if space.motion else 18), .77)
+	tween.tween_property(label, "position:y", label.position.y - (120 if motion else 18), .77)
 	tween.parallel().tween_property(label, "modulate:a", 0.0, .38).set_delay(.39)
 	tween.tween_callback(label.queue_free)

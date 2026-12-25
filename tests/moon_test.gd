@@ -23,6 +23,8 @@ func _initialize() -> void:
 	run.call_deferred(ui,stage)
 
 func run(ui: Main, stage: Node) -> void:
+	check(ui.space == null,"menu initialization should not require a 3D scene")
+	ui.space = load("res://scripts/space.gd").new()
 	stage.add_child(ui.space)
 	stage.add_child(ui.sound)
 	ui.sound.enabled = false
@@ -30,7 +32,7 @@ func run(ui: Main, stage: Node) -> void:
 	stage.add_child(ui.hud)
 	ui.menu = false
 	ui.offset = Vector2(80,0)
-	var center := ui.space.CENTER
+	var center: Vector2 = ui.space.CENTER
 	mouse(ui,center,true)
 	var move := InputEventMouseMotion.new()
 	move.position = center + ui.offset + Vector2(130,40)

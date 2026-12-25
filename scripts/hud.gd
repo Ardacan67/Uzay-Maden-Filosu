@@ -19,7 +19,19 @@ var bold := FontVariation.new()
 var medium := FontVariation.new()
 var icons := {}
 
+var glow: GradientTexture2D
+
 func _ready() -> void:
+	glow = GradientTexture2D.new()
+	glow.width = 256
+	glow.height = 256
+	glow.fill = GradientTexture2D.FILL_RADIAL
+	glow.fill_from = Vector2(.5, .5)
+	glow.fill_to = Vector2(1, .5)
+	glow.gradient = Gradient.new()
+	glow.gradient.offsets = PackedFloat32Array([0, .24, .56, 1])
+	glow.gradient.colors = PackedColorArray([Color.WHITE, Color.WHITE * Color(1,1,1,.55),
+		Color(1,1,1,.17), Color(1,1,1,0)])
 	g = ui.game
 	for font in [bold, medium]:
 		font.base_font = FACE
@@ -230,7 +242,7 @@ func draw_dialog() -> void:
 	if settings:
 		for i in 4:
 			var y := 338 + i*54
-			var on: bool = [ui.sound.enabled,ui.space.motion,ui.fullscreen(),ui.english][i]
+			var on: bool = [ui.sound.enabled,ui.motion,ui.fullscreen(),ui.english][i]
 			button(["audio","motion","screen","language"][i],Rect2(455,y,530,46),Color("182744"),LINE)
 			text(["Ses efektleri","Hareket ve sarsıntı","Tam ekran  •  F11","Dil / Language"][i],471,y+30,19)
 			var value := "Açık" if on else "Kapalı"
@@ -269,12 +281,12 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 func draw_menu() -> void:
-	var t: float = ui.space.t
+	var t: float = ui.menu_time
 	for i in 3:
 		var a := t * (.15 + .04*i) + i * 2.1
 		var point := Vector2(720,450) + Vector2(cos(a)*665,sin(a)*412)
 		var diameter: float = [338,212,124][i]
-		draw_texture_rect(ui.space.glow,Rect2(point-Vector2.ONE*diameter*.8,Vector2.ONE*diameter*1.6),false,Color(.32,.56,1,.35))
+		draw_texture_rect(glow,Rect2(point-Vector2.ONE*diameter*.8,Vector2.ONE*diameter*1.6),false,Color(.32,.56,1,.35))
 		icon("planet%d"%i,point.x,point.y,diameter)
 	box(Rect2(410,185,620,530), Color("080f23e8"),Color("364d73"),26)
 	icon("pick",720,266,88)
@@ -284,6 +296,8 @@ func draw_menu() -> void:
 	centered("Devam et" if g.earned > 0 or g.sector() or g.quantum else "Oyuna başla",720,548,26,WHITE,355)
 	button("settings",Rect2(532,589,376,60),PANEL,LINE,12)
 	centered("Ayarlar",720,628,22,WHITE,355)
+	if ui.start_error:
+		centered(ui.localize("Ay sahnesi yüklenemedi. Godot hatalarını kontrol et.","Moon scene failed to load. Check Godot errors."),720,690,18,GOLD,580)
 
 func translate_text(s: String) -> String:
 	if not ui.english:
