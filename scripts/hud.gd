@@ -1,4 +1,5 @@
 extends Control
+const Assets := preload("res://scripts/assets.gd")
 
 const E := preload("res://scripts/economy.gd")
 const WHITE := Color("f3f7ff")
@@ -39,12 +40,10 @@ func _ready() -> void:
 	for key in ["gear","target","next","fleet","up","audio","silent","chart","atom","bolt",
 			"lock","pointer","check","close","info"]:
 		icons[key] = load("res://art/" + key + ".svg")
-	for i in 3:
-		icons["planet%d"%i] = load("res://art/planet%d.png"%i)
-	for i in range(6,12):
-		icons["unit%d"%i] = load("res://art/unit%d.png"%i)
-	for key in ["pick","coin","unit0","unit1","unit2","unit3","unit4","unit5"]:
-		icons[key] = load("res://art/" + key + ".png")
+	for i in 12:
+		icons["unit%d"%i] = Assets.texture_for("res://art/solar/site%d.png"%i)
+	for key in ["pick","coin"]:
+		icons[key] = Assets.texture_for("res://art/solar/"+key+".svg")
 
 func box(rect: Rect2, surface: Color, edge := Color.TRANSPARENT, radius := 10) -> void:
 	var style := StyleBoxFlat.new()
@@ -81,7 +80,6 @@ func _draw() -> void:
 			zones.clear()
 			draw_dialog()
 		return
-	draw_field()
 	draw_set_transform(Vector2(position.x,0))
 	draw_shop()
 	for key in zones:
@@ -89,6 +87,7 @@ func _draw() -> void:
 		area.position.x += position.x
 		zones[key] = area
 	draw_set_transform(Vector2.ZERO)
+	draw_field()
 	draw_header()
 	if ui.notice_time > 0:
 		box(Rect2(230, 230, 460, 43), Color("101f39f5"), Color("39748a"), 20)
@@ -103,8 +102,8 @@ func draw_header() -> void:
 	draw_rect(Rect2(-position.x, 0, 1440 + 2*position.x, 100), Color("090f21"))
 	draw_rect(Rect2(-position.x, 99, 1440+2*position.x, 1), LINE)
 	icon("pick", 55, 49, 62)
-	text("DERİN UZAY", 98, 47, 26)
-	text("MADENCİLİĞİ", 98, 74, 25, CYAN)
+	text("SOLAR SYSTEM", 98, 47, 24)
+	text("MINING", 98, 74, 25, CYAN)
 	for x in [314, 665, 964, 1251]:
 		draw_rect(Rect2(x, 24, 1, 52), LINE)
 	icon("coin", 375, 50, 53)
@@ -122,13 +121,24 @@ func draw_header() -> void:
 	icon("gear", 1374, 50, 25, WHITE)
 
 func draw_field() -> void:
-	var n := g.sector()
+	var n: int = ui.planet
 	centered(ui.localize("S E V İ Y E   %02d","L E V E L   %02d") % (n+1), 460, 154, 16, CYAN, 170)
 	for side in [-1, 1]:
 		draw_line(Vector2(460 + side * 88, 148), Vector2(460 + side * 159, 148), Color("41738d"), 1)
 		draw_circle(Vector2(460 + side * 88, 148), 3, CYAN)
-	centered(ui.localize("Ay","Moon"),460,197,36,WHITE,590)
-	centered(ui.localize("Kazmak için tıkla   •   Döndürmek için sürükle","Click to mine   •   Drag to rotate"),460,734,19,CYAN,540)
+	centered(ui.planet_name(n),460,197,36,WHITE,280)
+	for side in [-1,1]:
+		var x: int = 460+side*171
+		if n+side >= 0 and n+side < 8:
+			button("next" if side==1 else "prev",Rect2(x-21,151,42,42),PANEL,LINE)
+			draw_set_transform(Vector2(x,172),PI if side < 0 else 0.)
+			icon("lock" if n+side>ui.unlocked_world() else "next",0,0,22,CYAN)
+			draw_set_transform(Vector2.ZERO)
+		var zx: int = 800+side*62
+		button("in" if side>0 else "out",Rect2(zx-19,711,38,38),PANEL,LINE)
+		centered("+" if side>0 else "−",zx,738,25,WHITE,37)
+	centered("%.1f×"%ui.space.zoom,800,737,18,WHITE,70)
+	centered(ui.localize("Sürükle: döndür   •   Tekerlek: yakınlaştır   •   Tesis simgesi: incele","Drag to rotate   •   Scroll to zoom   •   Select facility icon to inspect"),365,735,17,CYAN,674)
 	box(Rect2(41, 779, 838, 90), Color("0b142bea"), Color("304368"), 16)
 	for x in [326, 595]:
 		draw_rect(Rect2(x, 802, 1, 44), LINE)
@@ -174,7 +184,7 @@ func draw_item(i: int, y: int) -> void:
 	var surface := Color("10283d") if ready else PANEL
 	button(key, Rect2(942, y, 476, 78), surface, line, 11)
 	if i in E.UNITS:
-		icon("unit%d" % E.UNITS.find(i), 987, y + 39, 62, Color(.83,.86,1) if locked else Color.WHITE)
+		icon("unit%d" % E.UNITS.find(i), 987, y + 39, 82, Color(.83,.86,1) if locked else Color.WHITE)
 	else:
 		icon(["pointer","target","chart","bolt","pick","fleet"][E.UPGRADES.find(i)], 987, y + 39, 36, [CYAN,GOLD,GREEN][i%3])
 	text(E.NAMES[i], 1032, y + 33, 20, Color("bfcae1") if locked else WHITE, 233)
@@ -237,14 +247,17 @@ func draw_dialog() -> void:
 	box(Rect2(420, 258, 600, 384), Color("101a32"), Color("395077"), 16)
 	button("close", Rect2(952, 282, 42, 42), PANEL, LINE)
 	icon("close", 973, 303, 24)
+	if ui.dialog in ["new","load","overwrite"]:
+		draw_slots()
+		return
 	var settings: bool = ui.dialog == "settings"
 	text("Ayarlar" if settings else "Galaksi Devri", 456, 319, 32, CYAN if settings else PURPLE)
 	if settings:
-		for i in 4:
-			var y := 338 + i*54
-			var on: bool = [ui.sound.enabled,ui.motion,ui.fullscreen(),ui.english][i]
-			button(["audio","motion","screen","language"][i],Rect2(455,y,530,46),Color("182744"),LINE)
-			text(["Ses efektleri","Hareket ve sarsıntı","Tam ekran  •  F11","Dil / Language"][i],471,y+30,19)
+		for i in 5:
+			var y := 334 + i*45
+			var on: bool = [ui.sound.enabled,ui.motion,ui.fullscreen(),ui.english,ui.music_on][i]
+			button(["audio","motion","screen","language","music"][i],Rect2(455,y,530,40),Color("182744"),LINE)
+			text(["Ses efektleri","Hareket ve sarsıntı","Tam ekran  •  F11","Dil / Language",ui.localize("Müzik","Music")][i],471,y+30,19)
 			var value := "Açık" if on else "Kapalı"
 			if i == 3:
 				value = "English" if on else "Türkçe"
@@ -280,24 +293,55 @@ func _process(delta: float) -> void:
 			presses.erase(key)
 		queue_redraw()
 
-func draw_menu() -> void:
-	var t: float = ui.menu_time
+func draw_slots() -> void:
+	if ui.dialog == "overwrite":
+		text(ui.localize("Kayıt değiştirilsin mi?","Replace save?"),455,316,28)
+		centered(ui.localize("%d. yuvadaki ilerlemen silinecek.","Progress in slot %d will be replaced.")%(ui.pending+1),720,414,22,GOLD,535)
+		button("replace",Rect2(458,501,524,60),Color("813949"),Color("cd6d72"))
+		centered(ui.localize("Onayla ve yeni oyuna başla","Confirm and start over"),720,539,21,WHITE,490)
+		return
+	var fresh: bool = ui.dialog == "new"
+	var heading: String = ui.localize("Yeni oyun","New game") if fresh else ui.localize("Kayıtlar","Saved games")
+	text(heading,456,318,30,CYAN)
 	for i in 3:
-		var a := t * (.15 + .04*i) + i * 2.1
-		var point := Vector2(720,450) + Vector2(cos(a)*665,sin(a)*412)
-		var diameter: float = [338,212,124][i]
-		draw_texture_rect(glow,Rect2(point-Vector2.ONE*diameter*.8,Vector2.ONE*diameter*1.6),false,Color(.32,.56,1,.35))
-		icon("planet%d"%i,point.x,point.y,diameter)
-	box(Rect2(410,185,620,530), Color("080f23e8"),Color("364d73"),26)
-	icon("pick",720,266,88)
-	centered("DERİN UZAY",720,383,69,WHITE,555)
-	centered("MADENCİLİĞİ",720,447,57,CYAN,540)
-	button("start",Rect2(532,505,376,66),Color("13716e"),GREEN,12)
-	centered("Devam et" if g.earned > 0 or g.sector() or g.quantum else "Oyuna başla",720,548,26,WHITE,355)
-	button("settings",Rect2(532,589,376,60),PANEL,LINE,12)
-	centered("Ayarlar",720,628,22,WHITE,355)
+		var data: Dictionary = ui.slots[i]
+		var y := 345+90*i
+		var rect := Rect2(456,y,528,78)
+		if fresh or not data.is_empty():
+			button("slot_%d"%i,rect,PANEL,Color("3c5b80"))
+		else:
+			box(rect,PANEL,LINE)
+		centered("0%d"%(i+1),504,y+49,26,CYAN,70)
+		if data.is_empty():
+			text(ui.localize("Boş yuva","Empty slot"),555,y+47,20,MUTED)
+		else:
+			var day := Time.get_datetime_string_from_unix_time(int(data.time),true).left(16)
+			text(ui.planet_name(data.get("planet",0))+"   •   "+E.fmt(data.credits),555,y+32,21,WHITE,400)
+			text(day+" UTC",555,y+58,16,MUTED)
+
+func draw_menu() -> void:
+	var tilt: float = .38+.035*sin(ui.menu_time*.18)
+	draw_set_transform(Vector2(720,428),0,Vector2(1,tilt/sqrt(1+tilt*tilt)))
+	for radius in ui.solar.DIST:
+		if radius>0:
+			draw_arc(Vector2.ZERO,radius,0,TAU,240,Color("4a709a99"),1.55,true)
+	draw_set_transform(Vector2.ZERO)
+	draw_texture_rect(glow,Rect2(448,156,544,544),false,Color(1,.44,.08,.79))
+	draw_texture_rect(ui.solar.get_texture(),Rect2(0,118,1440,620),false)
+	centered("S O L A R   S Y S T E M",720,93,54,WHITE,960)
+	centered("M  I  N  I  N  G",720,146,33,GOLD,640)
+	var actions := ["new","load","settings"]
+	var captions := [ui.localize("Yeni Oyun","New Game"),ui.localize("Kayıtlar","Saved Games"),ui.localize("Ayarlar","Settings")]
+	if ui.slot >= 0:
+		actions.push_front("start")
+		captions.push_front(ui.localize("Devam Et","Continue"))
+	for i in actions.size():
+		var x := 720+int((i-(actions.size()-1)*.5)*255)
+		button(actions[i],Rect2(x-118,750,236,66),Color("146674") if i==0 else PANEL,CYAN if i==0 else LINE,11)
+		centered(captions[i],x,791,22,WHITE,222)
+	centered("Planet textures: Solar System Scope, CC BY 4.0",720,870,14,MUTED,700)
 	if ui.start_error:
-		centered(ui.localize("Ay sahnesi yüklenemedi. Godot hatalarını kontrol et.","Moon scene failed to load. Check Godot errors."),720,690,18,GOLD,580)
+		centered(ui.localize("Sahne yüklenemedi.","Scene failed to load."),720,710,18,GOLD,580)
 
 func translate_text(s: String) -> String:
 	if not ui.english:

@@ -1,8 +1,16 @@
 extends Node2D
+const Assets := preload("res://scripts/assets.gd")
 
 const CENTER := Vector2(460,458)
 const RADIUS := 212.0
 var glow: GradientTexture2D
+const SystemView := preload("res://scripts/system.gd")
+const WORLDS := ["moon","mercury","venus","mars","jupiter","saturn","uranus","neptune"]
+var camera := Camera3D.new()
+var surface := ShaderMaterial.new()
+var band := Node3D.new()
+var zoom := 1.0
+var planet := -1
 var sky: Texture2D
 const Station := preload("res://scripts/station.gd")
 var t := 0.0
@@ -16,21 +24,6 @@ var flash := 0.0
 var focus := Basis.IDENTITY
 var focusing := false
 
-# A Git pull can add source textures before the editor builds the import cache.
-func texture_for(path: String) -> Texture2D:
-	if OS.has_feature("editor") and FileAccess.file_exists(path):
-		var config := ConfigFile.new()
-		var cached := ""
-		if config.load(path + ".import") == OK:
-			cached = config.get_value("remap","path","")
-		if cached.is_empty() or not FileAccess.file_exists(cached):
-			var image := Image.new()
-			var bytes := FileAccess.get_file_as_bytes(path)
-			var result := image.load_png_from_buffer(bytes) if path.ends_with(".png") else image.load_jpg_from_buffer(bytes)
-			if result == OK:
-				return ImageTexture.create_from_image(image)
-	return load(path) as Texture2D
-
 func _ready() -> void:
 	glow = GradientTexture2D.new()
 	glow.width = 256
@@ -42,15 +35,15 @@ func _ready() -> void:
 	glow.gradient.offsets = PackedFloat32Array([0, .24, .56, 1])
 	glow.gradient.colors = PackedColorArray([Color.WHITE, Color.WHITE * Color(1,1,1,.55),
 		Color(1,1,1,.17), Color(1,1,1,0)])
-	sky = texture_for("res://art/cosmos.jpg")
-	world.size = Vector2i(840,840)
+	sky = Assets.texture_for("res://art/cosmos.jpg")
+	world.size = Vector2i(1290,750)
 	world.transparent_bg = true
 	world.own_world_3d = true
 	world.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 	add_child(world)
-	var camera := Camera3D.new()
+
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	camera.size = 560.0/RADIUS
+	camera.size = 500.0/RADIUS
 	camera.position.z = 4
 	world.add_child(camera)
 	var env := Environment.new()
@@ -71,14 +64,49 @@ func _ready() -> void:
 	sphere.height = 2
 	sphere.radial_segments = 128
 	sphere.rings = 64
-	var surface := ShaderMaterial.new()
+
 	surface.shader = preload("res://scripts/lunar.gdshader")
-	surface.set_shader_parameter("moon_map",texture_for("res://art/lroc_color_2k.jpg"))
-	surface.set_shader_parameter("relief",texture_for("res://art/elevation.png"))
+
+	surface.set_shader_parameter("relief",Assets.texture_for("res://art/elevation.png"))
 	sphere.material = surface
 	moon.mesh = sphere
 	moon.rotation.y = PI
 	globe.add_child(moon)
+	globe.add_child(band)
+	band.rotation.x = .34
+	SystemView.rings(band)
+	set_planet(0)
+
+func set_planet(index: int) -> void:
+	if planet == index:
+		return
+	planet = index
+	band.visible = index == 5
+	var path := "res://art/lroc_color_2k.jpg" if index == 0 else "res://art/solar/%s.jpg"%WORLDS[index]
+	surface.set_shader_parameter("moon_map",Assets.texture_for(path))
+	surface.set_shader_parameter("lunar",index == 0)
+	set_zoom(1.0)
+
+func set_zoom(value: float) -> void:
+	zoom = clampf(value,1,5)
+	if zoom < 5:
+		camera.position = Vector3(0,0,4)
+	camera.size = 500.0/(RADIUS*zoom)
+	queue_redraw()
+
+func inspect_site(index: int) -> void:
+	if index >= stations.size():
+		return
+	focusing = false
+	var normal := Vector3(-.34,.65,.68).normalized()
+	var node := stations[index]
+	var facing: Vector3 = globe.basis*node.position
+	globe.basis = (Basis(Quaternion(facing,normal))*globe.basis).orthonormalized()
+	camera.position = Vector3(normal.x*1.075,normal.y*1.075,4)
+	set_zoom(5)
+
+func contains(point: Vector2) -> bool:
+	return Rect2(30,208,860,500).has_point(point) and point.distance_to(CENTER) <= RADIUS*zoom
 
 func set_sector(count: int) -> void:
 	while stations.size() > count:
@@ -99,15 +127,17 @@ func set_sector(count: int) -> void:
 		station.build(index)
 		stations.append(station)
 		var facing := globe.basis*normal
-		if facing.z < .38:
-			focus = Basis(Quaternion(facing,Vector3(-.36,.31,.88).normalized()))*globe.basis
+		if zoom > 1.5:
+			camera.position = Vector3(0,0,4)
+		if facing.z < .38 or zoom > 1.5:
+			focus = Basis(Quaternion(facing,Vector3.BACK if zoom > 1.5 else Vector3(-.36,.31,.88).normalized()))*globe.basis
 			focusing = motion
 			if not motion:
 				globe.basis = focus
 
 func drag(delta: Vector2) -> void:
 	focusing = false
-	var turn := Basis(Vector3.UP,delta.x/RADIUS)*Basis(Vector3.RIGHT,delta.y/RADIUS)
+	var turn := Basis(Vector3.UP,delta.x/(RADIUS*zoom))*Basis(Vector3.RIGHT,delta.y/(RADIUS*zoom))
 	globe.basis = (turn*globe.basis).orthonormalized()
 	queue_redraw()
 
@@ -149,7 +179,7 @@ func _draw() -> void:
 	draw_texture_rect_region(sky,area,Rect2((sky.get_size()-src)/2,src))
 	halo(CENTER,365,Color(.24,.46,.86,.45))
 	var shake := Vector2.from_angle(t*94)*flash*3 if motion else Vector2.ZERO
-	draw_texture_rect(world.get_texture(),Rect2(CENTER+shake-Vector2(280,280),Vector2(560,560)),false)
+	draw_texture_rect(world.get_texture(),Rect2(CENTER+shake-Vector2(430,250),Vector2(860,500)),false)
 	if flash > 0:
 		halo(hit,58,Color(1,.73,.32,flash))
 	for s in sparks:

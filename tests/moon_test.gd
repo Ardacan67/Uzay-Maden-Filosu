@@ -33,6 +33,15 @@ func run(ui: Main, stage: Node) -> void:
 	ui.menu = false
 	ui.offset = Vector2(80,0)
 	var center: Vector2 = ui.space.CENTER
+	var wheel := InputEventMouseButton.new()
+	wheel.position = center + ui.offset
+	wheel.pressed = true
+	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	ui._gui_input(wheel)
+	check(ui.space.zoom > 1.0,"wheel up zooms in")
+	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	ui._gui_input(wheel)
+	check(is_equal_approx(ui.space.zoom,1.0),"wheel down zooms out")
 	mouse(ui,center,true)
 	var move := InputEventMouseMotion.new()
 	move.position = center + ui.offset + Vector2(130,40)
@@ -46,12 +55,20 @@ func run(ui: Main, stage: Node) -> void:
 		check(ui.space.stations.size() == ui.game.sector(),"station count")
 		var station: Node3D = ui.space.stations.back()
 		check(station.get_parent() == ui.space.globe and is_equal_approx(station.position.length(),1.0),"surface anchor")
+	check(ui.planet == 7 and ui.space.planet == 7,"all destinations unlocked")
+	ui.travel(0)
+	ui.space.set_zoom(9)
+	check(ui.space.zoom == 5 and ui.planet == 0,"return to Moon and clamp zoom")
+	ui.space.inspect_site(3)
+	check(ui.space.camera.position.x != 0,"facility inspection")
 	ui.purchase(0)
 	check(ui.space.stations.size()==12,"upgrading should reuse the site")
 	ui.activate("prestige")
 	ui.activate("confirm")
 	check(ui.space.stations.is_empty(),"reset removes stations")
 	stage.free()
+	ui.music.free()
+	ui.solar.free()
 	ui.free()
 	await process_frame
 	print("Lunar checks: %d failures" % failures)
