@@ -3,9 +3,6 @@ extends Control
 const Economy := preload("res://scripts/economy.gd")
 const Storage := preload("res://scripts/storage.gd")
 const Space := preload("res://scripts/space.gd")
-const SECTORS := ["Orion Kuşağı", "Vega Geçidi", "Atlas Bulutsusu", "Sirius Yörüngesi",
-	"Nova Çekirdeği", "Andromeda Hattı", "Dyson Sistemi", "Kobalt Denizi", "Vela Yarığı",
-	"İyon Fırtınası", "Titan Ocağı", "Pulsar Sınırı", "Olay Ufku"]
 var menu := true
 var english := false
 var offset := Vector2.ZERO
@@ -88,6 +85,8 @@ func save_game() -> void:
 	elapsed = 0
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		holding = false
 	if what in [NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT]:
 		save_game()
 
@@ -123,14 +122,13 @@ func toast(message: String, seconds := 2.4) -> void:
 	notice_time = seconds
 	hud.queue_redraw()
 
-func _hits_ore(pos: Vector2) -> bool:
-	var local := space.stone.to_local(pos)
-	if local.length() < 76:
-		return true
-	return space.stone.is_pixel_opaque(local)
+var holding := false
+var rotating := false
+var origin := Vector2.ZERO
+var previous_point := Vector2.ZERO
 
 func action_at(pos: Vector2) -> String:
-	if not menu and dialog == "" and _hits_ore(pos):
+	if not menu and dialog == "" and pos.distance_to(Space.CENTER) <= Space.RADIUS:
 		return "mine"
 	for action in hud.zones:
 		if hud.zones[action].has_point(pos):
@@ -139,18 +137,39 @@ func action_at(pos: Vector2) -> String:
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
-		var action := action_at(event.position - offset)
+		var point: Vector2 = event.position - offset
+		if holding and (rotating or point.distance_to(origin) >= 6):
+			rotating = true
+			space.drag(point-previous_point)
+			previous_point = point
+			mouse_default_cursor_shape = CURSOR_DRAG
+			return
+		var action := action_at(point)
 		if hud.hover != action:
 			hud.hover = action
-			space.hover = action == "mine"
 			mouse_default_cursor_shape = CURSOR_POINTING_HAND if action != "" else CURSOR_ARROW
 			hud.queue_redraw()
-	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-		activate(action_at(event.position - offset), event.position - offset)
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		var point: Vector2 = event.position - offset
+		var action := action_at(point)
+		if event.pressed:
+			holding = action == "mine"
+			rotating = false
+			origin = point
+			previous_point = point
+			if not holding:
+				activate(action,point)
+		else:
+			if holding and not rotating and action == "mine" and point.distance_to(origin) < 6:
+				activate("mine",point)
+			holding = false
+			rotating = false
+			mouse_default_cursor_shape = CURSOR_POINTING_HAND if action != "" else CURSOR_ARROW
 		accept_event()
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event.is_pressed() and not event.is_echo():
+		holding = false
 		if event.keycode == KEY_F11:
 			toggle_screen()
 		elif event.keycode == KEY_ESCAPE and dialog == "":
@@ -167,7 +186,7 @@ func activate(action: String, pos := Vector2.ZERO) -> void:
 		"mine":
 			var crit := randi_range(1, 100) <= game.chance()
 			var value := game.mine(crit)
-			space.impact(crit)
+			space.impact(crit,pos)
 			sound.cue("crit" if crit else "mine")
 			popup(pos, value, crit)
 		"start":
@@ -193,7 +212,6 @@ func activate(action: String, pos := Vector2.ZERO) -> void:
 			save_game()
 		"settings", "prestige":
 			dialog = action
-			space.hover = false
 		"close":
 			dialog = ""
 		"save":
@@ -227,7 +245,7 @@ func purchase(i: int) -> void:
 	if game.sector() > old_sector:
 		space.set_sector(game.sector())
 		sound.cue("jump")
-		toast(localize("Yeni sektör   •   ","New sector   •   ") + hud.translate_text(SECTORS[game.sector()]))
+		toast(localize("Ay üssü   •   ","Moon base   •   ") + hud.translate_text(Economy.NAMES[i]))
 	else:
 		sound.cue("buy")
 		if i in Economy.UNITS and Economy.milestone(game.levels[i]) > previous:
