@@ -10,7 +10,6 @@ const PURPLE := Color("c29aff")
 const MUTED := Color("9caecc")
 const LINE := Color("293956")
 const PANEL := Color("111c34")
-const FACE := preload("res://art/Oxanium.ttf")
 var ui
 var g: E
 var zones := {}
@@ -34,12 +33,13 @@ func _ready() -> void:
 	glow.gradient.colors = PackedColorArray([Color.WHITE, Color.WHITE * Color(1,1,1,.55),
 		Color(1,1,1,.17), Color(1,1,1,0)])
 	g = ui.game
+	var face := Assets.font_for("res://art/Oxanium.ttf")
 	for font in [bold, medium]:
-		font.base_font = FACE
+		font.base_font = face
 		font.variation_opentype = { WEIGHT_TAG: 750 if font == bold else 550 }
 	for key in ["gear","target","next","fleet","up","audio","silent","chart","atom","bolt",
 			"lock","pointer","check","close","info"]:
-		icons[key] = load("res://art/" + key + ".svg")
+		icons[key] = Assets.texture_for("res://art/" + key + ".svg")
 	for i in 12:
 		icons["unit%d"%i] = Assets.texture_for("res://art/solar/site%d.png"%i)
 	for key in ["pick","coin"]:
