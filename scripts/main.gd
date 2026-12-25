@@ -2,7 +2,37 @@ extends Control
 
 const Economy := preload("res://scripts/economy.gd")
 const Storage := preload("res://scripts/storage.gd")
-const BELT := preload("res://art/belt.png")
+const BELT := preload("res://art/cosmos.jpg")
+const MILESTONES := [0,2,4,6,8,9,10,12]
+const TR := ["Ay","Merkür","Venüs","Mars","Jüpiter","Satürn","Uranüs","Neptün"]
+const EN := ["Moon","Mercury","Venus","Mars","Jupiter","Saturn","Uranus","Neptune"]
+var planet := 0
+var slot := -1
+var pending := -1
+var slots := [{},{},{}]
+var music := AudioStreamPlayer.new()
+var music_on := true
+var solar := preload("res://scripts/system.gd").new()
+
+func unlocked_world() -> int:
+	var index := 0
+	for i in MILESTONES.size():
+		if game.sector() >= MILESTONES[i]:
+			index = i
+	return index
+
+func planet_name(index: int) -> String:
+	return EN[index] if english else TR[index]
+
+func travel(index: int) -> void:
+	if index < 0 or index > unlocked_world():
+		if index >= 0 and index < TR.size():
+			toast(localize("Gereken tesis: ","Requires: ") + hud.translate_text(Economy.NAMES[Economy.UNITS[MILESTONES[index]-1]]))
+		return
+	planet = index
+	space.set_planet(index)
+	save_game()
+
 var motion := true
 var menu_time := 0.0
 var start_error := false
@@ -33,7 +63,7 @@ func localize(tr_text: String, en_text: String) -> String:
 	return en_text if english else tr_text
 
 func title() -> void:
-	get_window().title = localize("Derin Uzay Madenciliği", "Deep Space Mining")
+	get_window().title = "Solar System Mining"
 
 var game := Economy.new()
 var space
@@ -52,25 +82,69 @@ var last_update := 0.0
 
 func _ready() -> void:
 	add_child(sound)
+	add_child(solar)
+	add_child(music)
+	if OS.has_feature("editor"):
+		music.stream = AudioStreamOggVorbis.load_from_file("res://art/orbit.ogg")
+	else:
+		music.stream = load("res://art/orbit.ogg")
+	music.volume_db = -16
+	if music.stream and DisplayServer.get_name() != "headless":
+		music.stream.loop = true
+		music.play()
 	hud.ui = self
 	add_child(hud)
 	resized.connect(layout)
 	layout()
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	last_update = Time.get_unix_time_from_system()
-	for data in Storage.read():
-		if game.restore(data):
-			english = data.get("english", false)
-			if data.get("fullscreen", false) and not OS.has_feature("web"):
-				get_window().mode = Window.MODE_FULLSCREEN
-			sound.enabled = data.get("audio", true) != false
-			motion = data.get("motion", true) != false
-			var away := last_update - float(data.time)
-			var bonus := game.offline(away)
-			if away > 10 and bonus > 0:
-				toast(localize("Çevrimdışı kazanç   +","Offline income   +") + Economy.fmt(bonus) + localize(" kredi", " credits"), 5)
-			break
+	var latest := -1
+	for index in slots.size():
+		for data in Storage.read(index):
+			if Economy.new().restore(data):
+				slots[index] = data
+				if latest < 0 or data.time > slots[latest].time:
+					latest = index
+				break
+	if latest >= 0:
+		var data: Dictionary = slots[latest]
+		english = data.get("english",false)
+		sound.enabled = data.get("audio",true)
+		motion = data.get("motion",true)
+		music_on = data.get("music",true)
+		music.stream_paused = not music_on
+		if data.get("fullscreen",false) and not OS.has_feature("web"):
+			get_window().mode = Window.MODE_FULLSCREEN
+		select_slot(latest,false)
 	title()
+
+func select_slot(index: int, fresh: bool) -> void:
+	if loaded:
+		save_game()
+	var data: Dictionary = slots[index]
+	var next := Economy.new()
+	if not fresh and not next.restore(data):
+		return
+	game = next
+	hud.g = next
+	slot = index
+	tab = 0
+	mode = 1
+	notice_time = 0
+	last_update = Time.get_unix_time_from_system()
+	planet = 0
+	if not fresh:
+		planet = clampi(int(data.get("planet",unlocked_world())),0,unlocked_world())
+		var away := last_update - float(data.time)
+		var bonus := game.offline(away)
+		if away > 10 and bonus > 0:
+			toast(localize("Çevrimdışı kazanç   +","Offline income   +")+Economy.fmt(bonus),5)
+	if space:
+		space.set_sector(0)
+		space.set_sector(game.sector())
+		space.set_planet(planet)
+		space.set_zoom(1)
+	dialog = ""
 	loaded = true
 	save_game()
 
@@ -82,7 +156,11 @@ func save_game() -> void:
 	data.fullscreen = fullscreen()
 	data.audio = sound.enabled
 	data.motion = motion
-	save_ok = Storage.write(data)
+	data.planet = planet
+	data.music = music_on
+	save_ok = Storage.write(data,slot)
+	if save_ok:
+		slots[slot] = data
 	elapsed = 0
 
 func _notification(what: int) -> void:
@@ -92,6 +170,8 @@ func _notification(what: int) -> void:
 		save_game()
 
 func _exit_tree() -> void:
+	music.stop()
+	music.stream = null
 	save_game()
 
 func _process(delta: float) -> void:
@@ -111,6 +191,7 @@ func _process(delta: float) -> void:
 		save_game()
 	if menu and motion and dialog == "":
 		menu_time += delta
+		solar.update_view(menu_time)
 		hud.queue_redraw()
 	if not menu:
 		notice_time -= delta
@@ -130,7 +211,7 @@ var origin := Vector2.ZERO
 var previous_point := Vector2.ZERO
 
 func action_at(pos: Vector2) -> String:
-	if not menu and dialog == "" and pos.distance_to(space.CENTER) <= space.RADIUS:
+	if not menu and dialog == "" and space.contains(pos):
 		return "mine"
 	for action in hud.zones:
 		if hud.zones[action].has_point(pos):
@@ -138,6 +219,11 @@ func action_at(pos: Vector2) -> String:
 	return ""
 
 func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and not menu and dialog == "" and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+		if Rect2(-offset.x,100,920+2*offset.x,680).has_point(event.position-offset):
+			space.set_zoom(space.zoom*(1.22 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1/1.22))
+			accept_event()
+		return
 	if event is InputEventMouseMotion:
 		var point: Vector2 = event.position - offset
 		if holding and (rotating or point.distance_to(origin) >= 6):
@@ -198,6 +284,11 @@ func activate(action: String, pos := Vector2.ZERO) -> void:
 			sound.cue("crit" if crit else "mine")
 			popup(pos, value, crit)
 		"start":
+			dialog = ""
+			if slot < 0:
+				dialog = "new"
+				hud.queue_redraw()
+				return
 			if not space:
 				var scene_script := load("res://scripts/space.gd") as GDScript
 				if not scene_script or not scene_script.can_instantiate():
@@ -210,6 +301,7 @@ func activate(action: String, pos := Vector2.ZERO) -> void:
 				add_child(space)
 				move_child(space,0)
 				space.set_sector(game.sector())
+				space.set_planet(planet)
 			menu = false
 			space.visible = true
 			sound.cue("jump")
@@ -223,6 +315,21 @@ func activate(action: String, pos := Vector2.ZERO) -> void:
 			tab = ["fleet", "deep", "upgrades"].find(action)
 		"x1", "x10", "MAX":
 			mode = int(action.trim_prefix("x")) if action != "MAX" else 0
+		"new","load":
+			dialog = action
+		"replace":
+			if dialog != "overwrite" or pending < 0:
+				return
+			select_slot(pending,true)
+			activate("start")
+		"prev","next":
+			travel(planet + (1 if action == "next" else -1))
+		"in","out":
+			space.set_zoom(space.zoom*(1.35 if action=="in" else 1/1.35))
+		"music":
+			music_on = not music_on
+			music.stream_paused = not music_on
+			save_game()
 		"audio":
 			sound.enabled = not sound.enabled
 			sound.cue("buy")
@@ -243,6 +350,9 @@ func activate(action: String, pos := Vector2.ZERO) -> void:
 		"confirm":
 			if dialog == "prestige" and game.prestige():
 				space.set_sector(0)
+				planet = 0
+				space.set_planet(0)
+				space.set_zoom(1)
 				sound.cue("jump")
 				tab = 0
 				mode = 1
@@ -250,9 +360,20 @@ func activate(action: String, pos := Vector2.ZERO) -> void:
 				save_game()
 				toast(localize("Galaksi devri tamamlandı  •  Kuantum ×","Galaxy reset  •  Quantum ×") + Economy.fmt(game.multiplier()))
 		_:
-			if action.begins_with("buy_"):
+			if action.begins_with("slot_"):
+				pending = int(action.trim_prefix("slot_"))
+				if dialog == "new" and not slots[pending].is_empty():
+					dialog = "overwrite"
+				elif dialog == "new" or not slots[pending].is_empty():
+					select_slot(pending,dialog == "new")
+					activate("start")
+			elif action.begins_with("buy_"):
+				var item := int(action.trim_prefix("buy_"))
 				hud.pulse(action)
-				purchase(int(action.trim_prefix("buy_")))
+				if item in Economy.UNITS and game.levels[item] > 0 and pos.x > 0 and pos.x-offset.x < 1030:
+					space.inspect_site(Economy.UNITS.find(item))
+				else:
+					purchase(item)
 	hud.queue_redraw()
 
 func purchase(i: int) -> void:
@@ -266,8 +387,10 @@ func purchase(i: int) -> void:
 		return
 	if game.sector() > old_sector:
 		space.set_sector(game.sector())
+		if game.sector() in MILESTONES:
+			travel(unlocked_world())
 		sound.cue("jump")
-		toast(localize("Ay üssü   •   ","Moon base   •   ") + hud.translate_text(Economy.NAMES[i]))
+		toast(planet_name(planet)+"   •   " + hud.translate_text(Economy.NAMES[i]))
 	else:
 		sound.cue("buy")
 		if i in Economy.UNITS and Economy.milestone(game.levels[i]) > previous:
