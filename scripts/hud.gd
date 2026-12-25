@@ -111,16 +111,12 @@ func draw_header() -> void:
 
 func draw_field() -> void:
 	var n := g.sector()
-	centered(ui.localize("S E K T Ö R   %02d","S E C T O R   %02d") % (n+1), 460, 154, 16, CYAN, 170)
+	centered(ui.localize("S E V İ Y E   %02d","L E V E L   %02d") % (n+1), 460, 154, 16, CYAN, 170)
 	for side in [-1, 1]:
 		draw_line(Vector2(460 + side * 88, 148), Vector2(460 + side * 159, 148), Color("41738d"), 1)
 		draw_circle(Vector2(460 + side * 88, 148), 3, CYAN)
-	centered(ui.SECTORS[n], 460, 197, 36, WHITE, 590)
-	if g.income() == 0 or hover == "mine":
-		icon("pointer", 348, 727, 23, CYAN)
-		text("Kazmak için tıkla", 371, 734, 21, WHITE)
-	else:
-		centered("Madencilik aktif", 460, 734, 19, CYAN, 300)
+	centered(ui.localize("Ay","Moon"),460,197,36,WHITE,590)
+	centered(ui.localize("Kazmak için tıkla   •   Döndürmek için sürükle","Click to mine   •   Drag to rotate"),460,734,19,CYAN,540)
 	box(Rect2(41, 779, 838, 90), Color("0b142bea"), Color("304368"), 16)
 	for x in [326, 595]:
 		draw_rect(Rect2(x, 802, 1, 44), LINE)
