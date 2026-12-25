@@ -2,12 +2,11 @@ extends Node2D
 
 const CENTER := Vector2(460,458)
 const RADIUS := 212.0
-const BELT := preload("res://art/belt.png")
-const SKY := preload("res://art/cosmos.jpg")
+var glow: GradientTexture2D
+var sky: Texture2D
 const Station := preload("res://scripts/station.gd")
 var t := 0.0
 var motion := true
-var glow: GradientTexture2D
 var world := SubViewport.new()
 var globe := Node3D.new()
 var stations: Array[Node3D] = []
@@ -16,6 +15,21 @@ var hit := Vector2.ZERO
 var flash := 0.0
 var focus := Basis.IDENTITY
 var focusing := false
+
+# A Git pull can add source textures before the editor builds the import cache.
+func texture_for(path: String) -> Texture2D:
+	if OS.has_feature("editor") and FileAccess.file_exists(path):
+		var config := ConfigFile.new()
+		var cached := ""
+		if config.load(path + ".import") == OK:
+			cached = config.get_value("remap","path","")
+		if cached.is_empty() or not FileAccess.file_exists(cached):
+			var image := Image.new()
+			var bytes := FileAccess.get_file_as_bytes(path)
+			var result := image.load_png_from_buffer(bytes) if path.ends_with(".png") else image.load_jpg_from_buffer(bytes)
+			if result == OK:
+				return ImageTexture.create_from_image(image)
+	return load(path) as Texture2D
 
 func _ready() -> void:
 	glow = GradientTexture2D.new()
@@ -28,6 +42,7 @@ func _ready() -> void:
 	glow.gradient.offsets = PackedFloat32Array([0, .24, .56, 1])
 	glow.gradient.colors = PackedColorArray([Color.WHITE, Color.WHITE * Color(1,1,1,.55),
 		Color(1,1,1,.17), Color(1,1,1,0)])
+	sky = texture_for("res://art/cosmos.jpg")
 	world.size = Vector2i(840,840)
 	world.transparent_bg = true
 	world.own_world_3d = true
@@ -58,8 +73,8 @@ func _ready() -> void:
 	sphere.rings = 64
 	var surface := ShaderMaterial.new()
 	surface.shader = preload("res://scripts/lunar.gdshader")
-	surface.set_shader_parameter("moon_map",preload("res://art/lroc_color_2k.jpg"))
-	surface.set_shader_parameter("relief",preload("res://art/elevation.png"))
+	surface.set_shader_parameter("moon_map",texture_for("res://art/lroc_color_2k.jpg"))
+	surface.set_shader_parameter("relief",texture_for("res://art/elevation.png"))
 	sphere.material = surface
 	moon.mesh = sphere
 	moon.rotation.y = PI
@@ -129,9 +144,9 @@ func halo(point: Vector2, radius: float, color: Color) -> void:
 func _draw() -> void:
 	var pad := position
 	var area := Rect2(-pad.x, 100-pad.y, 920+2*pad.x,800+2*pad.y)
-	var k := maxf(area.size.x/SKY.get_width(),area.size.y/SKY.get_height())
+	var k := maxf(area.size.x/sky.get_width(),area.size.y/sky.get_height())
 	var src := area.size/k
-	draw_texture_rect_region(SKY,area,Rect2((SKY.get_size()-src)/2,src))
+	draw_texture_rect_region(sky,area,Rect2((sky.get_size()-src)/2,src))
 	halo(CENTER,365,Color(.24,.46,.86,.45))
 	var shake := Vector2.from_angle(t*94)*flash*3 if motion else Vector2.ZERO
 	draw_texture_rect(world.get_texture(),Rect2(CENTER+shake-Vector2(280,280),Vector2(560,560)),false)
