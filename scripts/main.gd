@@ -2,7 +2,8 @@ extends Control
 
 const Economy := preload("res://scripts/economy.gd")
 const Storage := preload("res://scripts/storage.gd")
-const BELT := preload("res://art/cosmos.jpg")
+const Assets := preload("res://scripts/assets.gd")
+var background: Texture2D
 const MILESTONES := [0,2,4,6,8,9,10,12]
 const TR := ["Ay","Merkür","Venüs","Mars","Jüpiter","Satürn","Uranüs","Neptün"]
 const EN := ["Moon","Mercury","Venus","Mars","Jupiter","Saturn","Uranus","Neptune"]
@@ -49,7 +50,7 @@ func layout() -> void:
 	queue_redraw()
 
 func _draw() -> void:
-	draw_texture_rect(BELT, Rect2(Vector2.ZERO, size), false)
+	draw_texture_rect(background, Rect2(Vector2.ZERO, size), false)
 	draw_rect(Rect2(Vector2.ZERO, size), Color("05091a70"))
 
 func fullscreen() -> bool:
@@ -81,6 +82,7 @@ var loaded := false
 var last_update := 0.0
 
 func _ready() -> void:
+	background = Assets.texture_for("res://art/cosmos.jpg")
 	add_child(sound)
 	add_child(solar)
 	add_child(music)
