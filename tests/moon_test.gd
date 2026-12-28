@@ -81,6 +81,21 @@ func run(ui: Main, stage: Node) -> void:
 	walker.advance(.1,Vector3.FORWARD,true,settlement.districts)
 	check(step.distance_to(walker.position)>origin.distance_to(step) and walker.running,"sprint faster than walk")
 	check(walker.hands[0].position.y!=walker.hands[1].position.y,"arm swing")
+	walker.jump()
+	for i in 14:
+		walker.advance(.1,Vector3.ZERO,false,settlement.districts)
+	check(walker.position.y>1.5,"lunar jump airtime")
+	var rise: float = walker.rise
+	walker.jump()
+	check(walker.rise==rise,"no midair jumps")
+	for i in 18:
+		walker.advance(.1,Vector3.ZERO,false,settlement.districts)
+	check(is_equal_approx(walker.position.y,walker.GROUND),"land on surface")
+	walker.position = Vector3(2,walker.GROUND,0)
+	for i in 24:
+		walker.advance(.1,Vector3.RIGHT,true,settlement.districts)
+	check(walker.position.x>15.,"cross crop greenhouse through both doors")
+	check(not walker.clear_path(Vector3(9,0,2),settlement.districts),"crop beds block movement")
 	var esc := InputEventKey.new()
 	esc.keycode = KEY_ESCAPE
 	esc.pressed = true
@@ -94,6 +109,14 @@ func run(ui: Main, stage: Node) -> void:
 	ui.activate("close")
 	settlement.populate([15,4,4,3,6,4,25,48])
 	check(settlement.districts[6].size()==25 and settlement.crew.size()==48,"expanded settlement")
+	var paused := false
+	var returning := false
+	for tick in 400:
+		settlement.update_view(3.+tick*.25,ui.space.zoom)
+		var plan: Dictionary = settlement.plans[1]
+		paused = paused or (plan.go_home and plan.wait>0.)
+		returning = returning or (paused and not plan.go_home)
+	check(returning,"visit, pause, then head home")
 	settlement.populate(ui.space.population)
 	check(not settlement.crew[1].visible,"hide surplus after reload")
 	ui.activate("land")

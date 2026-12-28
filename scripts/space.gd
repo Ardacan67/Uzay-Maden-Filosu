@@ -21,8 +21,11 @@ var landed := false
 var sun := DirectionalLight3D.new()
 var frame_size := Vector2(920,884)
 
+func first_person() -> bool:
+	return landed and colony != null and colony.walker.person != null
+
 func resize_frame() -> void:
-	frame_size = Vector2(920,884)+position*2
+	frame_size = Vector2(1440 if first_person() else 920,884)+position*2
 	world.size = Vector2i(frame_size*1.25)
 	camera.size = frame_size.y/(RADIUS*zoom)
 
@@ -34,6 +37,7 @@ func land(value: bool) -> void:
 		if not colony:
 			colony = preload("res://scripts/colony.gd").new()
 			world.add_child(colony)
+			colony.camera_changed.connect(resize_frame)
 			colony.eye.environment = camera.environment
 		colony.visible = true
 		colony.sync(stations.size())
@@ -146,7 +150,7 @@ func inspect_site(index: int) -> void:
 				colony.target = colony.crew[0].position+Vector3.UP
 			colony.yaw = .28
 			colony.pitch = .48
-			set_zoom(2.1 if index in [3,4] else 3.5)
+			set_zoom(1.55 if index == 3 else (2.1 if index==4 else 3.5))
 			return
 		land(false)
 	if index >= stations.size():
@@ -247,7 +251,8 @@ func _draw() -> void:
 	draw_texture_rect_region(sky,area,Rect2((sky.get_size()-src)/2,src))
 	halo(CENTER,365,Color(.24,.46,.86,.45))
 
-	draw_texture_rect(world.get_texture(),Rect2(CENTER-frame_size/2,frame_size),false)
+	var center := Vector2(720,458) if first_person() else CENTER
+	draw_texture_rect(world.get_texture(),Rect2(center-frame_size/2,frame_size),false)
 	if flash > 0:
 		halo(hit,58,Color(1,.73,.32,flash))
 	for s in sparks:
