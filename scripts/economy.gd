@@ -1,7 +1,7 @@
 extends RefCounted
 
-const NAMES := ["Lazer Sondaj", "Madenci Drone", "Nakliye Mekiği", "Eritme Rafinerisi",
-	"Asteroit Yakalayıcı", "Dyson Hasat Halkası", "Tıklama Gücü", "Kritik Şansı", "Otomasyon Hızı",
+const NAMES := ["Güneş Paneli", "Oksijen Tesisi", "Sera Gazı Üretici", "Toprak Tarımı Serası",
+	"Hayvancılık Serası", "Alg Biyoreaktörü", "Tıklama Gücü", "Kritik Şansı", "Otomasyon Hızı",
 	"Kobalt Kruvazörü", "Plazma Ocağı", "İyon Filosu", "Yıldız Dövümhanesi",
 	"Nötron Sondası", "Tekillik İstasyonu", "Kritik Hasar", "Cevher Aktarımı", "Derin Uzay Lojistiği"]
 # Preserve the original nine save slots.
@@ -69,8 +69,16 @@ func income() -> float:
 		total += production(i, levels[i])
 	return total
 
+func oxygen() -> int:
+	# Solar capacity limits electrolysis. CO2 supply limits crop output.
+	return mini(levels[0],levels[1])*2 + mini(levels[2],levels[3])*4 + levels[5]*10
+
+func development() -> int:
+	return oxygen() + mini(levels[3],levels[4])*5
+
 func power() -> float:
-	return 5.0 * pow(1.65, levels[6]) * multiplier() + income() * (.02 + .003 * levels[16])
+	var base: float = 5.0 * pow(1.65, levels[6]) * multiplier() + income() * (.02 + .003 * levels[16])
+	return base * (1.0 + development()*.01)
 
 func gain(amount: float) -> void:
 	credits += amount

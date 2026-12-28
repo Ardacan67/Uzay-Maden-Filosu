@@ -45,6 +45,7 @@ func layout() -> void:
 	offset = ((size - Vector2(1440,900)) / 2).round()
 	if space:
 		space.position = offset
+		space.resize_frame()
 	hud.position = offset
 	hud.queue_redraw()
 	queue_redraw()
@@ -213,11 +214,11 @@ var origin := Vector2.ZERO
 var previous_point := Vector2.ZERO
 
 func action_at(pos: Vector2) -> String:
-	if not menu and dialog == "" and space.contains(pos):
-		return "mine"
 	for action in hud.zones:
 		if hud.zones[action].has_point(pos):
 			return action
+	if not menu and dialog == "" and space.contains(pos):
+		return "mine"
 	return ""
 
 func _gui_input(event: InputEvent) -> void:
@@ -279,6 +280,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 func activate(action: String, pos := Vector2.ZERO) -> void:
 	match action:
+		"land":
+			space.land(not space.landed)
 		"mine":
 			var crit := randi_range(1, 100) <= game.chance()
 			var value := game.mine(crit)
@@ -389,7 +392,9 @@ func purchase(i: int) -> void:
 		return
 	if game.sector() > old_sector:
 		space.set_sector(game.sector())
-		if game.sector() in MILESTONES:
+		if space.landed and game.sector() <= 6:
+			space.inspect_site(game.sector()-1)
+		elif game.sector() in MILESTONES and not space.landed:
 			travel(unlocked_world())
 		sound.cue("jump")
 		toast(planet_name(planet)+"   •   " + hud.translate_text(Economy.NAMES[i]))

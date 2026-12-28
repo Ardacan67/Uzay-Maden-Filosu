@@ -20,9 +20,10 @@ func _initialize() -> void:
 	check(not g.buy(5, 1), "locked unit")
 	for i in 6:
 		check(g.buy(i, 1) and g.sector() == i + 1, "sector %s" % i)
+	check(g.oxygen()==16 and g.development()==21,"colony growth")
 	check(g.income() == 91526, "aggregate production")
 	check(g.buy(8, 1) and is_equal_approx(g.income(), 91526 * 1.25), "automation")
-	check(g.buy(6, 1) and is_equal_approx(g.power(), 8.25 + g.income() * .02), "active scaling")
+	check(g.buy(6, 1) and is_equal_approx(g.power(), (8.25 + g.income() * .02)*1.21), "active scaling")
 	check(g.offline(-20) == 0, "backwards clock")
 	check(g.offline(36_000) == g.income() * 28_800, "offline cap")
 	check(E.milestone(24) == 1 and E.milestone(25) == 2, "level 25")
