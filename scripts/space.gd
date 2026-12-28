@@ -9,6 +9,36 @@ const WORLDS := ["moon","mercury","venus","mars","jupiter","saturn","uranus","ne
 var camera := Camera3D.new()
 var surface := ShaderMaterial.new()
 var band := Node3D.new()
+var colony
+var landed := false
+var sun := DirectionalLight3D.new()
+var frame_size := Vector2(920,884)
+
+func resize_frame() -> void:
+	frame_size = Vector2(920,884)+position*2
+	world.size = Vector2i(frame_size*1.25)
+	camera.size = frame_size.y/(RADIUS*zoom)
+
+func land(value: bool) -> void:
+	landed = value
+	globe.visible = not value
+	sun.shadow_enabled = value
+	if value:
+		if not colony:
+			colony = preload("res://scripts/colony.gd").new()
+			world.add_child(colony)
+			colony.eye.environment = camera.environment
+		colony.visible = true
+		colony.sync(stations.size())
+		colony.target = Vector3.UP*1.35
+		colony.pitch = .18
+		colony.yaw = 0.
+		colony.eye.make_current()
+	elif colony:
+		colony.visible = false
+		camera.make_current()
+	set_zoom(1)
+
 var zoom := 1.0
 var planet := -1
 var sky: Texture2D
@@ -36,14 +66,14 @@ func _ready() -> void:
 	glow.gradient.colors = PackedColorArray([Color.WHITE, Color.WHITE * Color(1,1,1,.55),
 		Color(1,1,1,.17), Color(1,1,1,0)])
 	sky = Assets.texture_for("res://art/cosmos.jpg")
-	world.size = Vector2i(1290,750)
+	resize_frame()
 	world.transparent_bg = true
 	world.own_world_3d = true
 	world.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 	add_child(world)
 
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	camera.size = 500.0/RADIUS
+	camera.size = frame_size.y/RADIUS
 	camera.position.z = 4
 	world.add_child(camera)
 	var env := Environment.new()
@@ -53,7 +83,7 @@ func _ready() -> void:
 	env.ambient_light_color = Color("a6caff")
 	env.ambient_light_energy = .64
 	camera.environment = env
-	var sun := DirectionalLight3D.new()
+	sun.directional_shadow_max_distance = 40
 	world.add_child(sun)
 	sun.look_at(Vector3(.77,-.52,-.54))
 	sun.light_energy = 1.8
@@ -80,6 +110,8 @@ func _ready() -> void:
 func set_planet(index: int) -> void:
 	if planet == index:
 		return
+	if landed:
+		land(false)
 	planet = index
 	band.visible = index == 5
 	var path := "res://art/lroc_color_2k.jpg" if index == 0 else "res://art/solar/%s.jpg"%WORLDS[index]
@@ -91,12 +123,24 @@ func set_zoom(value: float) -> void:
 	zoom = clampf(value,1,5)
 	if zoom < 5:
 		camera.position = Vector3(0,0,4)
-	camera.size = 500.0/(RADIUS*zoom)
+	camera.size = frame_size.y/(RADIUS*zoom)
+	if landed:
+		if zoom == 1:
+			colony.target = Vector3.UP*1.35
+		colony.aim(zoom)
 	queue_redraw()
 
 func inspect_site(index: int) -> void:
 	if index >= stations.size():
 		return
+	if landed:
+		if index < 6:
+			colony.target = colony.PLOTS[index]+Vector3.UP
+			colony.yaw = .28
+			colony.pitch = .48
+			set_zoom(3.5)
+			return
+		land(false)
 	focusing = false
 	var normal := Vector3(-.34,.65,.68).normalized()
 	var node := stations[index]
@@ -106,9 +150,13 @@ func inspect_site(index: int) -> void:
 	set_zoom(5)
 
 func contains(point: Vector2) -> bool:
-	return Rect2(30,208,860,500).has_point(point) and point.distance_to(CENTER) <= RADIUS*zoom
+	return Rect2(-position.x,100,920+2*position.x,675).has_point(point) and (landed or point.distance_to(CENTER-Vector2(camera.position.x,-camera.position.y)*RADIUS*zoom) <= RADIUS*zoom)
 
 func set_sector(count: int) -> void:
+	if landed:
+		colony.sync(count)
+		if count == 0:
+			land(false)
 	while stations.size() > count:
 		stations.pop_back().queue_free()
 	if count == 0:
@@ -116,7 +164,7 @@ func set_sector(count: int) -> void:
 		focusing = false
 	while stations.size() < count:
 		var index := stations.size()
-		var station := Station.new()
+		var station := preload("res://scripts/habitat.gd").new() if index < 6 else Station.new()
 		globe.add_child(station)
 		# Stagger latitude and longitude so bases remain readable from orbit.
 		var longitude := deg_to_rad(float([-31,26,2,63,-64,38,105,-110,145,-151,175,93][index]))
@@ -137,6 +185,9 @@ func set_sector(count: int) -> void:
 
 func drag(delta: Vector2) -> void:
 	focusing = false
+	if landed:
+		colony.drag(delta,zoom)
+		return
 	var turn := Basis(Vector3.UP,delta.x/(RADIUS*zoom))*Basis(Vector3.RIGHT,delta.y/(RADIUS*zoom))
 	globe.basis = (turn*globe.basis).orthonormalized()
 	queue_redraw()
@@ -158,9 +209,15 @@ func _process(delta: float) -> void:
 		if globe.basis.is_equal_approx(focus) or not motion:
 			globe.basis = focus
 			focusing = false
+	if landed:
+		for site in colony.sites:
+			site.animate(t)
 	for station in stations:
 		station.animate(t)
 	flash = maxf(0,flash-delta*5)
+	var shake := Vector2.from_angle(t*94)*flash*.012/zoom if motion else Vector2.ZERO
+	camera.h_offset = shake.x
+	camera.v_offset = shake.y
 	for i in range(sparks.size()-1,-1,-1):
 		sparks[i][2] -= delta
 		sparks[i][0] += sparks[i][1]*delta
@@ -178,8 +235,8 @@ func _draw() -> void:
 	var src := area.size/k
 	draw_texture_rect_region(sky,area,Rect2((sky.get_size()-src)/2,src))
 	halo(CENTER,365,Color(.24,.46,.86,.45))
-	var shake := Vector2.from_angle(t*94)*flash*3 if motion else Vector2.ZERO
-	draw_texture_rect(world.get_texture(),Rect2(CENTER+shake-Vector2(430,250),Vector2(860,500)),false)
+
+	draw_texture_rect(world.get_texture(),Rect2(CENTER-frame_size/2,frame_size),false)
 	if flash > 0:
 		halo(hit,58,Color(1,.73,.32,flash))
 	for s in sparks:

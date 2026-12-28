@@ -122,6 +122,16 @@ func draw_header() -> void:
 
 func draw_field() -> void:
 	var n: int = ui.planet
+	if ui.space.zoom > 1 or ui.space.landed:
+		box(Rect2(258,122,404,88),Color("091327df"),LINE,16)
+		box(Rect2(23,706,877,51),Color("091327df"),LINE,14)
+	if n == 0:
+		button("land",Rect2(30,136,202,52),Color("104359"),CYAN,12)
+		var caption = ui.localize("Yörüngeye dön","Return to orbit") if ui.space.landed else ui.localize("Ay’a iniş yap","Land on Moon")
+		centered(caption,131,169,19,WHITE,192)
+	box(Rect2(675,126,219,76),Color("091327ed"),LINE,12)
+	centered("O₂   %d L/s" % g.oxygen(),784,155,19,GREEN,210)
+	centered(ui.localize("Gelişim  +%d%% tık","Growth  +%d%% click") % g.development(),784,184,16,WHITE,208)
 	centered(ui.localize("S E V İ Y E   %02d","L E V E L   %02d") % (n+1), 460, 154, 16, CYAN, 170)
 	for side in [-1, 1]:
 		draw_line(Vector2(460 + side * 88, 148), Vector2(460 + side * 159, 148), Color("41738d"), 1)
@@ -157,7 +167,7 @@ func draw_shop() -> void:
 		var x := 942 + i * 159
 		zones[key] = Rect2(x,106,159,66)
 		var c := CYAN if i == ui.tab else (WHITE if key == hover else MUTED)
-		centered(["Filo & Tesisler","Derin Uzay","Geliştirmeler"][i],x+79,146,19,c,154)
+		centered(["Koloni","Derin Uzay","Geliştirmeler"][i],x+79,146,19,c,154)
 		draw_rect(Rect2(x,171,158,3 if i == ui.tab else 1),c if i == ui.tab else LINE)
 	text("Alım miktarı", 946, 218, 18, MUTED)
 	for j in 3:
@@ -355,15 +365,15 @@ const EN := {
 	"Kayıt yazılamadı":"Save failed","Oyun kaydedildi":"Game saved","KREDİ":"CREDITS",
 	"SANİYELİK GELİR":"CREDITS PER SECOND","KUANTUM":"QUANTUM","Kazmak için tıkla":"Click to mine",
 	"Madencilik aktif":"Mining active","TIKLAMA GÜCÜ":"CLICK POWER","KRİTİK ŞANSI":"CRIT CHANCE",
-	"KRİTİK HASAR":"CRIT DAMAGE","Filo & Tesisler":"Fleet & Bases","Derin Uzay":"Deep Space",
+	"KRİTİK HASAR":"CRIT DAMAGE","Koloni":"Colony","Derin Uzay":"Deep Space",
 	"Geliştirmeler":"Upgrades","Alım miktarı":"Buy amount","Tamamlandı":"Complete","TAM":"MAX",
 	"Galaksi Devri":"Galaxy Reset","Bu turda kazanılan kredi":"Credits earned this run",
 	"Kalıcı Kuantum Çarpanı":"Quantum multiplier","Devirde filo ve geliştirmeler sıfırlanır.":"Your fleet and upgrades will reset.",
 	"Yeni galaksiye 30 krediyle başlarsın.":"You start the new galaxy with 30 credits.",
 	"Sıfırla ve yeni galaksiye geç":"Reset and enter a new galaxy","Devir hedeflerini tamamla":"Complete both goals to reset",
 	"En yüksek seviye":"Max level","Yeterli kredi yok":"Not enough credits",
-	"Lazer Sondaj":"Laser Drill","Madenci Drone":"Mining Drone","Nakliye Mekiği":"Cargo Shuttle",
-	"Eritme Rafinerisi":"Smelting Refinery","Asteroit Yakalayıcı":"Asteroid Catcher","Dyson Hasat Halkası":"Dyson Harvest Ring",
+	"Güneş Paneli":"Solar Array","Oksijen Tesisi":"Oxygen Plant","Sera Gazı Üretici":"Greenhouse Gas Unit",
+	"Toprak Tarımı Serası":"Soil Greenhouse","Hayvancılık Serası":"Livestock Dome","Alg Biyoreaktörü":"Algae Bioreactor",
 	"Tıklama Gücü":"Click Power","Kritik Şansı":"Critical Chance","Otomasyon Hızı":"Automation Speed",
 	"Kobalt Kruvazörü":"Cobalt Cruiser","Plazma Ocağı":"Plasma Furnace","İyon Filosu":"Ion Fleet",
 	"Yıldız Dövümhanesi":"Star Forge","Nötron Sondası":"Neutron Probe","Tekillik İstasyonu":"Singularity Station",
