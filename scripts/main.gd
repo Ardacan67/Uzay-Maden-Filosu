@@ -145,7 +145,7 @@ func select_slot(index: int, fresh: bool) -> void:
 	if space:
 		space.set_sector(0)
 		space.set_sector(game.sector())
-		space.set_crew(game.levels[18],game.levels[19])
+		space.set_population(game.levels)
 		space.set_planet(planet)
 		space.set_zoom(1)
 	dialog = ""
@@ -312,7 +312,7 @@ func activate(action: String, pos := Vector2.ZERO) -> void:
 				add_child(space)
 				move_child(space,0)
 				space.set_sector(game.sector())
-				space.set_crew(game.levels[18],game.levels[19])
+				space.set_population(game.levels)
 				space.set_planet(planet)
 			menu = false
 			space.visible = true
@@ -405,14 +405,14 @@ func purchase(i: int) -> void:
 	if not game.buy(i, mode):
 		toast("En yüksek seviye" if game.quantity(i, mode) == 0 else "Yeterli kredi yok")
 		return
+	if i in Economy.COLONY:
+		space.set_population(game.levels)
 	if i >= 18:
-		space.set_crew(game.levels[18],game.levels[19])
 		if space.landed and previous_level == 0:
 			space.inspect_site(i-12)
 		sound.cue("buy")
 	elif game.sector() > old_sector:
 		space.set_sector(game.sector())
-		space.set_crew(game.levels[18],game.levels[19])
 		if space.landed and game.sector() <= 6:
 			space.inspect_site(game.sector()-1)
 		elif game.sector() in MILESTONES and not space.landed:

@@ -18,6 +18,9 @@ func build(index: int) -> void:
 	tier = index
 	add_child(rotor)
 	scale = Vector3.ONE * .085
+	if index in [3,4]:
+		greenhouse(index == 4)
+		return
 	if index == 7:
 		astronaut()
 		return
@@ -31,13 +34,8 @@ func build(index: int) -> void:
 		0:
 			for z in [-.4,.4]:
 				block(self,Vector3(0,.38,z),Vector3(.13,.48,.12),WHITE)
-				var panel := block(self,Vector3(0,.63,z),Vector3(1.94,.055,.75),WHITE)
+				var panel := module("Mat_1",Vector3(0,.63,z),Vector3(.00445,.00445,.0037))
 				panel.rotation.x = .46
-				for i in 8:
-					for j in 3:
-						block(panel,Vector3((i-3.5)*.235,.032,(j-1)*.235),Vector3(.224,.015,.225),Color("244da2"))
-		3,4:
-			greenhouse(index == 4)
 		_:
 			var tint := Color(COLORS[index])
 			for i in 3:
@@ -63,39 +61,42 @@ func build(index: int) -> void:
 			block(self,Vector3((n-3)*.28,.063,side*.78),Vector3(.21,.05,.025),DARK)
 	finish_surfaces()
 
+# Source meshes baked in model space, grouped by material.
+func module(key: String, point: Vector3, dimensions: Vector3) -> MeshInstance3D:
+	var obj := MeshInstance3D.new()
+	obj.mesh = load("res://art/modules/"+key+".res")
+	obj.position = point
+	obj.scale = dimensions
+	add_child(obj)
+	return obj
+
 func greenhouse(farm: bool) -> void:
-	var glass := block(self,Vector3(0,.58,0),Vector3(1.94,.82,1.48),Color("72e6ff25"))
-	glass.mesh.material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for x in [-.96,-.48,0,.48,.96]:
-		block(self,Vector3(x,1,0),Vector3(.026,.035,1.51),WHITE)
-		for z in [-.74,.74]:
-			block(self,Vector3(x,.58,z),Vector3(.025,.83,.025),WHITE)
-	for z in [-.74,.74]:
-		block(self,Vector3(0,1,z),Vector3(1.96,.03,.03),Color("bafaff"),true)
-	if farm:
-		block(self,Vector3(0,.19,0),Vector3(1.88,.06,1.41),Color("aa8244"))
-		for z in [-.6,0,.6]:
-			block(self,Vector3(0,.37,z),Vector3(1.85,.04,.04),WHITE)
-		for i in 4:
-			var cow := model(COW_PATH)
-			add_child(cow)
-			livestock.append(cow)
-			cow.scale = Vector3.ONE*.33
-			cow.position = Vector3(-.41+i%2*.82,.22,-.31 if i<2 else .31)
-			cow.rotation.y = (1.27 if i%2 else -1.27)
-			var player := cow.find_child("AnimationPlayer",true,false) as AnimationPlayer
-			if player:
-				player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-				player.play("Eat" if i%2 else "Idle")
-				players.append(player)
-	else:
-		for j in 4:
-			var z := (j-1.5)*.34
-			block(self,Vector3(0,.24,z),Vector3(1.84,.13,.28),Color("784329"))
-			for i in 8:
-				for side in [-1,1]:
-					oval(self,Vector3((i-3.5)*.218,.423,z+side*.04),Vector3(.15,.32,.088),Color("89d647") if j%2 else Color("38b755")).rotation.x = side*.54
+	var parts := ["WhiteMetal","Glass_Rough","WetConcrete"]
+	if not farm:
+		parts.append_array(["Plants","Tables"])
+	for key in parts:
+		var obj := module(key,Vector3(.96,.01,0),Vector3(.08,.097,.06))
+		obj.rotation.y = PI/2
+		if key=="Glass_Rough":
+			obj.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if not farm:
+		return
+	block(self,Vector3(0,.023,0),Vector3(1.87,.024,1.21),Color("a68450"))
+	for z in [-.54,0,.54]:
+		block(self,Vector3(0,.125,z),Vector3(1.84,.025,.025),WHITE)
+	for i in 4:
+		var cow := model(COW_PATH)
+		add_child(cow)
+		livestock.append(cow)
+		cow.scale = Vector3.ONE*.235
+		cow.position = Vector3(-.38+i%2*.76,.035,-.27 if i<2 else .27)
+		cow.rotation.y = 1.27 if i%2 else -1.27
+		var player := cow.find_child("AnimationPlayer",true,false) as AnimationPlayer
+		if player:
+			player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+			# Eat animates head and tail without rescaling the torso.
+			player.play("Eat")
+			players.append(player)
 
 func animate(time: float) -> void:
 	for i in players.size():
@@ -160,11 +161,10 @@ func quarters() -> void:
 	for i in 12:
 		var a := i*TAU/12
 		cylinder(self,Vector3(sin(a)*.74,.71,cos(a)*.74),.022,1.,STEEL)
-	for y in [.28,.78]:
-		for x in [-.37,.37]:
-			block(self,Vector3(x,y,0),Vector3(.32,.08,.84),Color("e2a96b"))
-			block(self,Vector3(x,y+.064,-.28),Vector3(.28,.065,.19),WHITE)
-			block(self,Vector3(x,y+.055,.12),Vector3(.3,.05,.47),Color("4492ab"))
+	for y in [.25,.75]:
+		for x in [-.315,.315]:
+			for key in ["material_0","material_1"]:
+				module(key,Vector3(x,y,0),Vector3.ONE*.8)
 		block(self,Vector3(0,y+.18,-.54),Vector3(.75,.1,.055),Color("ffdb93"),true)
 	oval(self,Vector3(0,1.21,0),Vector3(1.51,.33,1.51),WHITE)
 	cylinder(self,Vector3(0,1.39,0),.28,.065,STEEL)
@@ -199,3 +199,20 @@ func astronaut() -> void:
 		player.play("astro_bones|idle_1")
 		players.append(player)
 		player.seek(0,true)
+
+var rig: Skeleton3D
+var joints := []
+
+func walk(time: float) -> void:
+	animate(time)
+	if not rig:
+		rig = find_children("*","Skeleton3D",true,false)[0]
+		for i in rig.get_bone_count():
+			var label := rig.get_bone_name(i)
+			if label.begins_with("leg_"):
+				joints.append([i,rig.get_bone_pose_rotation(i),label.contains(".L"),label.begins_with("leg_2")])
+	var stride := (time+phase)*5.4
+	for joint in joints:
+		var angle := stride+(PI if joint[2] else 0.)
+		var swing := -.46*maxf(0,sin(angle)) if joint[3] else .35*cos(angle)
+		rig.set_bone_pose_rotation(joint[0],joint[1]*Quaternion(Vector3.RIGHT,swing))
