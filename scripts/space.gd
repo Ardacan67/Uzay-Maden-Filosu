@@ -10,6 +10,15 @@ var camera := Camera3D.new()
 var surface := ShaderMaterial.new()
 var band := Node3D.new()
 var colony
+var homes := 0
+var people := 0
+
+func set_crew(housing: int, population: int) -> void:
+	homes = housing
+	people = population
+	if colony:
+		colony.populate(homes,people)
+
 var landed := false
 var sun := DirectionalLight3D.new()
 var frame_size := Vector2(920,884)
@@ -30,6 +39,7 @@ func land(value: bool) -> void:
 			colony.eye.environment = camera.environment
 		colony.visible = true
 		colony.sync(stations.size())
+		colony.populate(homes,people)
 		colony.target = Vector3.UP*1.35
 		colony.pitch = .18
 		colony.yaw = 0.
@@ -125,22 +135,20 @@ func set_zoom(value: float) -> void:
 		camera.position = Vector3(0,0,4)
 	camera.size = frame_size.y/(RADIUS*zoom)
 	if landed:
-		if zoom == 1:
-			colony.target = Vector3.UP*1.35
 		colony.aim(zoom)
 	queue_redraw()
 
 func inspect_site(index: int) -> void:
-	if index >= stations.size():
-		return
 	if landed:
-		if index < 6:
+		if index < 8:
 			colony.target = colony.PLOTS[index]+Vector3.UP
 			colony.yaw = .28
 			colony.pitch = .48
 			set_zoom(3.5)
 			return
 		land(false)
+	if index >= stations.size():
+		return
 	focusing = false
 	var normal := Vector3(-.34,.65,.68).normalized()
 	var node := stations[index]
@@ -160,6 +168,7 @@ func set_sector(count: int) -> void:
 	while stations.size() > count:
 		stations.pop_back().queue_free()
 	if count == 0:
+		set_crew(0,0)
 		globe.basis = Basis.IDENTITY
 		focusing = false
 	while stations.size() < count:
@@ -210,8 +219,9 @@ func _process(delta: float) -> void:
 			globe.basis = focus
 			focusing = false
 	if landed:
-		for site in colony.sites:
-			site.animate(t)
+		for site in colony.sites.slice(0,6)+colony.crew:
+			if site.visible:
+				site.animate(t)
 	for station in stations:
 		station.animate(t)
 	flash = maxf(0,flash-delta*5)

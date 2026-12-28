@@ -3,14 +3,15 @@ extends RefCounted
 const NAMES := ["Güneş Paneli", "Oksijen Tesisi", "Sera Gazı Üretici", "Toprak Tarımı Serası",
 	"Hayvancılık Serası", "Alg Biyoreaktörü", "Tıklama Gücü", "Kritik Şansı", "Otomasyon Hızı",
 	"Kobalt Kruvazörü", "Plazma Ocağı", "İyon Filosu", "Yıldız Dövümhanesi",
-	"Nötron Sondası", "Tekillik İstasyonu", "Kritik Hasar", "Cevher Aktarımı", "Derin Uzay Lojistiği"]
+	"Nötron Sondası", "Tekillik İstasyonu", "Kritik Hasar", "Cevher Aktarımı", "Derin Uzay Lojistiği","Cam Yaşam Alanı","Astronot"]
+const COLONY := [0,1,2,3,4,5,18,19]
 # Preserve the original nine save slots.
 const UNITS := [0,1,2,3,4,5,9,10,11,12,13,14]
 const UPGRADES := [6,7,8,15,16,17]
 const GROWTH := [2.1, 2.35, 3.2, 5.0, 6.0, 7.0]
-const BASE := [25, 200, 1800, 15000, 150000, 1500000, 65, 240, 900, 45e6, 1.8e9, 90e9, 5e12, 350e12, 30e15, 8000, 75000, 30e6]
+const BASE := [25, 200, 1800, 15000, 150000, 1500000, 65, 240, 900, 45e6, 1.8e9, 90e9, 5e12, 350e12, 30e15, 8000, 75000, 30e6, 4e6, 8e6]
 const RATE := [2, 14, 110, 900, 8500, 82000, 0, 0, 0, 400000, 9e6, 240e6, 8e9, 340e9, 16e12]
-const LIMIT := [1500, 1500, 1500, 1500, 1500, 1500, 180, 15, 180, 1500,1500,1500,1500,1500,1500, 10, 10, 15]
+const LIMIT := [1500, 1500, 1500, 1500, 1500, 1500, 180, 15, 180, 1500,1500,1500,1500,1500,1500, 10, 10, 15, 1500, 1500]
 const SUFFIX := ["", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc"]
 const THRESHOLD := 250_000_000.0
 const OFFLINE_LIMIT := 8 * 3600
@@ -18,7 +19,7 @@ var cycles := 0
 var credits := 30.0
 var earned := 0.0
 var quantum := 0
-var levels := [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
+var levels := [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
 
 static func fmt(value: float) -> String:
 	var unit := 0
@@ -36,6 +37,8 @@ func sector() -> int:
 	return 0
 
 func unlocked(i: int) -> bool:
+	if i >= 18:
+		return levels[5 if i == 18 else 18] > 0
 	return i in UPGRADES or i == 0 or levels[UNITS[UNITS.find(i)-1]] > 0
 
 func multiplier() -> float:
@@ -63,11 +66,28 @@ static func milestone(level: int) -> float:
 func production(i: int, level: int) -> float:
 	return RATE[i] * level * milestone(level) * speed() * multiplier() * (1 + levels[17] * .15 if i >= 9 else 1)
 
+# Supply and demand, in kW, L/s, crop and protein portions/day, beds.
+func resources() -> Array:
+	var people: int = levels[19]
+	return [[levels[0]*12, people*3], [oxygen(), people*4],
+		[mini(levels[2],levels[3])*8, people*2],
+		[levels[4]*4, people], [levels[18]*4, people]]
+
+func habitability() -> float:
+	var ratio := 1.0
+	for row in resources():
+		# Before arrival show readiness for the first astronaut.
+		ratio = minf(ratio, float(row[0])/maxi(1,row[1]))
+	return ratio
+
+func crew_bonus() -> float:
+	return 1.0 + levels[19]*habitability()*.1
+
 func income() -> float:
 	var total := 0.0
 	for i in UNITS:
 		total += production(i, levels[i])
-	return total
+	return total * crew_bonus()
 
 func oxygen() -> int:
 	# Solar capacity limits electrolysis. CO2 supply limits crop output.
@@ -90,7 +110,7 @@ func mine(critical: bool) -> float:
 	return amount
 
 func cost(i: int, count: int) -> float:
-	var ratio: float = 1.15 if i in UNITS else GROWTH[UPGRADES.find(i)]
+	var ratio: float = 1.15 if i in UNITS or i in COLONY else GROWTH[UPGRADES.find(i)]
 	var first: float = BASE[i] * pow(ratio, levels[i])
 	return ceil(first * (pow(ratio, count) - 1.0) / (ratio - 1.0) - 0.000001)
 
@@ -142,14 +162,14 @@ func offline(seconds: float) -> float:
 	return amount
 
 func snapshot(now: float) -> Dictionary:
-	return {"v": 2, "cycles": cycles, "credits": credits, "earned": earned, "quantum": quantum,
+	return {"v": 3, "cycles": cycles, "credits": credits, "earned": earned, "quantum": quantum,
 		"levels": levels.duplicate(), "time": now}
 
 static func valid_number(n: Variant, limit: float) -> bool:
 	return (n is float or n is int) and is_finite(n) and n >= 0 and n <= limit
 
 func restore(data: Dictionary) -> bool:
-	if (data.get("v") != 1 and data.get("v") != 2) or not data.get("levels") is Array or data.levels.size() != (9 if data.v == 1 else 18):
+	if (data.get("v") != 1 and data.get("v") != 2 and data.get("v") != 3) or not data.get("levels") is Array or data.levels.size() != [0,9,18,20][int(data.v)]:
 		return false
 	if not valid_number(data.get("credits"), 1e130) or not valid_number(data.get("earned"), 1e130):
 		return false

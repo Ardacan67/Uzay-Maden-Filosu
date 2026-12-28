@@ -58,3 +58,10 @@ Testler oyuncu kaydına dokunmaz. Oxanium yazı tipinin SIL Open Font License me
 Gezegen ve Güneş dokuları [Solar System Scope](https://www.solarsystemscope.com/textures/) tarafından [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) ile yayımlandı. [GemB1123 derlemesinden](https://github.com/GemB1123/gemb-planet-textures) alınan 1024×512 sürümleri oyun içi ışıklandırmayla gösterilir. Boyut, yörünge ve süreler oynanış için ölçeklendirildi.
 
 Ay dokuları [NASA Scientific Visualization Studio, CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/) çalışmasından alınmıştır. Görselleştirme Ernie Wright, NASA Goddard. Renk haritası LRO/LROC (NASA/GSFC/Arizona State University), yükseklik verisi LRO/LOLA (NASA/GSFC/MIT). Yükseklik haritası oyun için küçültülüp normalize edildi. Krater gölgelendirmesi görsel okunabilirlik için güçlendirildi. Tesisler ve yıldız alanı kurgusaldır.
+
+### Ay kolonisi
+Ay’a iniş yapıldıktan sonra WASD ile hareket edilir. Q alçaltır, E yükseltir. Sol tuşla sürüklemek kamerayı döndürür. Tekerlek yakınlaştırır. Satın alınan tesisin simgesi kamerayı tesise taşır.
+
+Her astronot 3 kW güç, 4 L/s oksijen, günde 2 tarım ve 1 protein porsiyonu ile 1 yatak kullanır. En düşük karşılama oranı yaşanabilirliği belirler. Her yaşam alanı 4 yatak sağlar. Tam kapasitede her astronot gelire %10 ekler. Eksik kaynaklar bu bonusu yaşanabilirlik oranında azaltır. Görsel sınır 12 astronot ve 4 konuttur. Kaynak hesabı tüm nüfusu kapsar.
+
+Astronot modeli [assetfactory – Astronaut rigged and animated](https://sketchfab.com/3d-models/astronaut-rigged-and-animated-f45039084a674080b42f5e171fd4f04c) için model dosyasında [Sketchfab Standard](https://sketchfab.com/licenses) lisansı belirtilmiştir. Model projenin genel lisansına dahil değildir.
