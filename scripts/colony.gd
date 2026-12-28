@@ -11,10 +11,13 @@ var sites: Array[Node3D] = []
 var target := Vector3(0,1,0)
 var yaw := 0.
 var pitch := .18
+var walker := preload("res://scripts/walker.gd").new()
 var eye := Camera3D.new()
 
 func _ready() -> void:
 	add_child(eye)
+	add_child(walker)
+	eye.make_current()
 	eye.fov = 49
 	var ground := PlaneMesh.new()
 	ground.size = Vector2(520,520)
@@ -144,11 +147,41 @@ func update_view(time: float, zoom: float) -> void:
 		target = crew[0].position+Vector3.UP
 		aim(zoom)
 
+func board(pixel: Vector2) -> bool:
+	var best := INF
+	var selected: Node3D
+	for actor in crew:
+		if not actor.visible or eye.is_position_behind(actor.position):
+			continue
+		var foot := eye.unproject_position(actor.position)
+		var helmet := eye.unproject_position(actor.position+Vector3.UP*1.68)
+		var nearest := Geometry2D.get_closest_point_to_segment(pixel,foot,helmet)
+		var radius := maxf(10.,foot.distance_to(helmet)*.2)
+		var distance := eye.position.distance_to(actor.position)
+		if nearest.distance_to(pixel) <= radius and distance < best:
+			best = distance
+			selected = actor
+	if not selected:
+		return false
+	tracking = false
+	walker.enter(selected)
+	return true
+
+func disembark(zoom: float) -> void:
+	walker.leave()
+	eye.make_current()
+	aim(zoom)
+
 func navigate(delta: float, zoom: float) -> void:
 	var direction := Vector3(
 		int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),
 		int(Input.is_key_pressed(KEY_E))-int(Input.is_key_pressed(KEY_Q)),
 		int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W)))
+	if walker.person:
+		direction.y = 0.
+		walker.advance(delta,direction,Input.is_key_pressed(KEY_SHIFT),districts)
+		earth.position = walker.view.global_position + Vector3(-.305,.163,-1)*600
+		return
 	if direction == Vector3.ZERO:
 		return
 	tracking = false

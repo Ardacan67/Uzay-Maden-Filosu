@@ -74,3 +74,6 @@ Aşağıdaki modeller oyun için Godot kaynaklarına dönüştürüldü. Her bir
 - [Solar Panel low poly](https://sketchfab.com/3d-models/solar-panel-low-poly-be81ba18edb04e03a68954d1ae680a6d) — adventurer, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Paneller ölçeklendirildi ve taşıyıcılara takıldı.
 - [Greenhouse Park FBX Free](https://sketchfab.com/3d-models/greenhouse-park-fbx-free-b4fde1d1b8bc4cdd9002ddad4dbfb9c9) — Nicholas-3D, [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Ticari olmayan kullanım içindir. Dış arazi ve çalılar çıkarıldı. Malzemeler birleştirildi, dokular küçültüldü ve cam değiştirildi. Hayvancılık sürümünde masa ve bitkilerin yerine bölmeler eklendi.
 - [Hospital Bed](https://sketchfab.com/3d-models/hospital-bed-ca42ed2eaf2a489980b2f86550096932) — mythicalbat-, [Sketchfab Standard](https://sketchfab.com/licenses). Yatak parçaları malzemeye göre birleştirildi ve konuta uyarlandı.
+
+### Astronot kontrolü
+Ay yüzeyindeki bir astronota tıklayarak gözünden bakabilirsin. Fareyle yönel, WASD ile yürü ve Shift basılıyken koş. F ile yüzey kamerasına dön. Esc ayarları açar ve tekrar basıldığında kapatır. Ana menüye geçmek için Ayarlar içindeki Ana Menü düğmesini kullan.
