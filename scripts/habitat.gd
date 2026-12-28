@@ -1,5 +1,9 @@
 extends "res://scripts/station.gd"
 
+const COW_PATH := "res://art/sapi.glb"
+static var models := {}
+var phase := 0.
+var players: Array[AnimationPlayer] = []
 var livestock: Array[Node3D] = []
 
 func oval(parent: Node3D, p: Vector3, dimensions: Vector3, color: Color) -> MeshInstance3D:
@@ -14,11 +18,16 @@ func build(index: int) -> void:
 	tier = index
 	add_child(rotor)
 	scale = Vector3.ONE * .085
+	if index == 7:
+		astronaut()
+		return
 	block(self,Vector3.UP*.06,Vector3(2,.16,1.55),STEEL)
 	block(self,Vector3.UP*.15,Vector3(1.96,.05,1.51),DARK)
 	for side in [-1,1]:
 		block(self,Vector3(0,.13,side*.78),Vector3(1.78,.032,.02),Color(COLORS[index]),true)
 	match index:
+		6:
+			quarters()
 		0:
 			for z in [-.4,.4]:
 				block(self,Vector3(0,.38,z),Vector3(.13,.48,.12),WHITE)
@@ -49,6 +58,11 @@ func build(index: int) -> void:
 				for j in 8:
 					block(self,Vector3((j-3.5)*.18,.66,.58),Vector3(.06,.48,.03),tint,true)
 
+	for side in [-1,1]:
+		for n in 7:
+			block(self,Vector3((n-3)*.28,.063,side*.78),Vector3(.21,.05,.025),DARK)
+	finish_surfaces()
+
 func greenhouse(farm: bool) -> void:
 	var glass := block(self,Vector3(0,.58,0),Vector3(1.94,.82,1.48),Color("72e6ff25"))
 	glass.mesh.material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -64,19 +78,17 @@ func greenhouse(farm: bool) -> void:
 		for z in [-.6,0,.6]:
 			block(self,Vector3(0,.37,z),Vector3(1.85,.04,.04),WHITE)
 		for i in 4:
-			var cow := Node3D.new()
+			var cow := model(COW_PATH)
 			add_child(cow)
 			livestock.append(cow)
-			cow.position = Vector3(-.5+i%2,.22,-.31 if i<2 else .31)
-			cow.rotation.y = PI if i%2 else 0.
-			oval(cow,Vector3(0,.23,0),Vector3(.45,.25,.21),WHITE)
-			oval(cow,Vector3(-.06,.25,0),Vector3(.18,.24,.22),DARK)
-			oval(cow,Vector3(.22,.31,0),Vector3(.17,.19,.17),DARK)
-			oval(cow,Vector3(.29,.276,0),Vector3(.1,.09,.14),Color("ecab91"))
-			for side in [-1,1]:
-				oval(cow,Vector3(.2,.37,.09*side),Vector3(.05,.05,.1),WHITE)
-				for x in [-.13,.13]:
-					block(cow,Vector3(x,.095,side*.06),Vector3(.046,.19,.046),DARK)
+			cow.scale = Vector3.ONE*.33
+			cow.position = Vector3(-.41+i%2*.82,.22,-.31 if i<2 else .31)
+			cow.rotation.y = (1.27 if i%2 else -1.27)
+			var player := cow.find_child("AnimationPlayer",true,false) as AnimationPlayer
+			if player:
+				player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+				player.play("Eat" if i%2 else "Idle")
+				players.append(player)
 	else:
 		for j in 4:
 			var z := (j-1.5)*.34
@@ -86,5 +98,104 @@ func greenhouse(farm: bool) -> void:
 					oval(self,Vector3((i-3.5)*.218,.423,z+side*.04),Vector3(.15,.32,.088),Color("89d647") if j%2 else Color("38b755")).rotation.x = side*.54
 
 func animate(time: float) -> void:
-	for i in livestock.size():
-		livestock[i].position.x = -.5+i%2+.095*sin(time+i)
+	for i in players.size():
+		var player := players[i]
+		player.seek(fmod(time+phase+i*.7,player.current_animation_length),true)
+
+static var finishes := {}
+
+# Shared, seamless grain and seams. Triplanar mapping keeps scale across parts.
+func surface_map(style: String) -> Texture2D:
+	if finishes.has(style):
+		return finishes[style]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 183
+	var img := Image.create(128,128,false,Image.FORMAT_RGB8)
+	for y in 128:
+		var grain := rng.randf_range(.85,1.)
+		for x in 128:
+			var v := grain*rng.randf_range(.86,1.)
+			match style:
+				"cell":
+					v = 1. if x%16==0 or y%32==0 else .52+v*.25
+				"organic":
+					v = rng.randf_range(.46,1.)
+				"suit":
+					v = .95 if (x+y)%4 else .7
+				_:
+					if x%64<2 or y%64<2:
+						v *= .58
+					elif x%64==3 or y%64==3:
+						v = 1.
+			img.set_pixel(x,y,Color(v,v,v))
+	img.generate_mipmaps()
+	finishes[style] = ImageTexture.create_from_image(img)
+	return finishes[style]
+
+func finish_surfaces() -> void:
+	for mat in materials.values():
+		if mat.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED or mat.albedo_color.a < 1:
+			continue
+		var style := "metal"
+		if mat.albedo_color == Color("244da2"):
+			style = "cell"
+		elif tier == 7:
+			style = "suit"
+		elif mat.albedo_color in [Color("784329"),Color("89d647"),Color("38b755"),Color("aa8244")]:
+			style = "organic"
+		mat.albedo_texture = surface_map(style)
+		mat.uv1_triplanar = true
+		mat.uv1_scale = Vector3.ONE*2.5
+		mat.roughness = .76 if style in ["organic","suit"] else .38
+		mat.metallic = .0 if style in ["organic","suit"] else .35
+
+func quarters() -> void:
+	var glass := cylinder(self,Vector3(0,.7,0),.74,1.06,Color("4dbdff56"))
+	glass.mesh.material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.mesh.material.roughness = .12
+	glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for y in [.22,.72,1.2]:
+		cylinder(self,Vector3(0,y,0),.76,.055,WHITE)
+		ring(self,Vector3(0,y+.032,0),.75,Color("93edff"))
+	for i in 12:
+		var a := i*TAU/12
+		cylinder(self,Vector3(sin(a)*.74,.71,cos(a)*.74),.022,1.,STEEL)
+	for y in [.28,.78]:
+		for x in [-.37,.37]:
+			block(self,Vector3(x,y,0),Vector3(.32,.08,.84),Color("e2a96b"))
+			block(self,Vector3(x,y+.064,-.28),Vector3(.28,.065,.19),WHITE)
+			block(self,Vector3(x,y+.055,.12),Vector3(.3,.05,.47),Color("4492ab"))
+		block(self,Vector3(0,y+.18,-.54),Vector3(.75,.1,.055),Color("ffdb93"),true)
+	oval(self,Vector3(0,1.21,0),Vector3(1.51,.33,1.51),WHITE)
+	cylinder(self,Vector3(0,1.39,0),.28,.065,STEEL)
+	block(self,Vector3(0,.46,.71),Vector3(.39,.59,.23),STEEL)
+	block(self,Vector3(0,.46,.835),Vector3(.29,.49,.03),DARK)
+	block(self,Vector3(0,.57,.856),Vector3(.2,.13,.02),Color("72dfff"),true)
+
+static func model(path: String) -> Node3D:
+	if not models.has(path):
+		if preload("res://scripts/assets.gd").needs_source(path):
+			var doc := GLTFDocument.new()
+			var state := GLTFState.new()
+			if doc.append_from_file(path,state) != OK:
+				push_error("Cannot open "+path)
+				return Node3D.new()
+			var source := doc.generate_scene(state)
+			var scene := PackedScene.new()
+			scene.pack(source)
+			source.free()
+			models[path] = scene
+		else:
+			models[path] = load(path)
+	return models[path].instantiate() as Node3D
+
+func astronaut() -> void:
+	var suit := model("res://art/astronaut.glb")
+	add_child(suit)
+	suit.scale = Vector3.ONE*.095
+	var player := suit.find_child("AnimationPlayer",true,false) as AnimationPlayer
+	if player:
+		player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+		player.play("astro_bones|idle_1")
+		players.append(player)
+		player.seek(0,true)

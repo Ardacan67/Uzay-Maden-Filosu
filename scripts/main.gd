@@ -145,6 +145,7 @@ func select_slot(index: int, fresh: bool) -> void:
 	if space:
 		space.set_sector(0)
 		space.set_sector(game.sector())
+		space.set_crew(game.levels[18],game.levels[19])
 		space.set_planet(planet)
 		space.set_zoom(1)
 	dialog = ""
@@ -178,6 +179,8 @@ func _exit_tree() -> void:
 	save_game()
 
 func _process(delta: float) -> void:
+	if not menu and dialog == "" and space and space.landed and get_window().has_focus():
+		space.colony.navigate(delta,space.zoom)
 	var now := Time.get_unix_time_from_system()
 	var gap := now - last_update
 	last_update = now
@@ -280,6 +283,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 func activate(action: String, pos := Vector2.ZERO) -> void:
 	match action:
+		"quit":
+			save_game()
+			get_tree().quit()
 		"land":
 			space.land(not space.landed)
 		"mine":
@@ -306,6 +312,7 @@ func activate(action: String, pos := Vector2.ZERO) -> void:
 				add_child(space)
 				move_child(space,0)
 				space.set_sector(game.sector())
+				space.set_crew(game.levels[18],game.levels[19])
 				space.set_planet(planet)
 			menu = false
 			space.visible = true
@@ -375,7 +382,14 @@ func activate(action: String, pos := Vector2.ZERO) -> void:
 			elif action.begins_with("buy_"):
 				var item := int(action.trim_prefix("buy_"))
 				hud.pulse(action)
-				if item in Economy.UNITS and game.levels[item] > 0 and pos.x > 0 and pos.x-offset.x < 1030:
+				if item >= 18 and game.levels[item] > 0 and pos.x > 0 and pos.x-offset.x < 1030:
+					travel(0)
+					if not space.landed:
+						space.land(true)
+					space.inspect_site(item-12)
+				elif item in Economy.UNITS and game.levels[item] > 0 and pos.x > 0 and pos.x-offset.x < 1030:
+					if item >= 9 and space.landed:
+						space.land(false)
 					space.inspect_site(Economy.UNITS.find(item))
 				else:
 					purchase(item)
@@ -383,15 +397,22 @@ func activate(action: String, pos := Vector2.ZERO) -> void:
 
 func purchase(i: int) -> void:
 	if not game.unlocked(i):
-		toast(localize("Önce %s satın al", "Buy %s first") % hud.translate_text(Economy.NAMES[Economy.UNITS[Economy.UNITS.find(i)-1]]))
+		toast(localize("Önce %s satın al", "Buy %s first") % hud.translate_text(Economy.NAMES[Economy.COLONY[Economy.COLONY.find(i)-1] if i>=18 else Economy.UNITS[Economy.UNITS.find(i)-1]]))
 		return
 	var old_sector := game.sector()
+	var previous_level: int = game.levels[i]
 	var previous := Economy.milestone(game.levels[i])
 	if not game.buy(i, mode):
 		toast("En yüksek seviye" if game.quantity(i, mode) == 0 else "Yeterli kredi yok")
 		return
-	if game.sector() > old_sector:
+	if i >= 18:
+		space.set_crew(game.levels[18],game.levels[19])
+		if space.landed and previous_level == 0:
+			space.inspect_site(i-12)
+		sound.cue("buy")
+	elif game.sector() > old_sector:
 		space.set_sector(game.sector())
+		space.set_crew(game.levels[18],game.levels[19])
 		if space.landed and game.sector() <= 6:
 			space.inspect_site(game.sector()-1)
 		elif game.sector() in MILESTONES and not space.landed:

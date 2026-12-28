@@ -40,7 +40,7 @@ func _ready() -> void:
 	for key in ["gear","target","next","fleet","up","audio","silent","chart","atom","bolt",
 			"lock","pointer","check","close","info"]:
 		icons[key] = Assets.texture_for("res://art/" + key + ".svg")
-	for i in 12:
+	for i in 14:
 		icons["unit%d"%i] = Assets.texture_for("res://art/solar/site%d.png"%i)
 	for key in ["pick","coin"]:
 		icons[key] = Assets.texture_for("res://art/solar/"+key+".svg")
@@ -120,6 +120,25 @@ func draw_header() -> void:
 	button("settings", Rect2(1350, 26, 48, 48), PANEL, LINE)
 	icon("gear", 1374, 50, 25, WHITE)
 
+func draw_support() -> void:
+	var score := floori(g.habitability()*100)
+	var tint := GREEN if score == 100 else GOLD
+	box(Rect2(661,117,250,206),Color("081426f2"),Color("345068"),13)
+	text(ui.localize("Yaşanabilirlik","Habitability"),674,143,17,WHITE,165)
+	text("%d%%"%score,840,143,18,tint,56,HORIZONTAL_ALIGNMENT_RIGHT)
+	text(ui.localize("%d kişi","%d crew")%g.levels[19],674,167,14,CYAN,80)
+	text(ui.localize("Üretim / Tüketim","Supply / Demand"),749,167,14,MUTED,147,HORIZONTAL_ALIGNMENT_RIGHT)
+	var labels := [ui.localize("Enerji","Power")+" kW","O₂ L/s",ui.localize("Tarım / gün","Crops / day"),ui.localize("Protein / gün","Protein / day"),ui.localize("Yatak","Beds")]
+	var rows := g.resources()
+	for i in rows.size():
+		var y := 194+i*28
+		var row: Array = rows[i]
+		var color := GREEN if row[0]>=row[1] else Color("ff957a")
+		text(labels[i],674,y,15,WHITE,111)
+		text("%d / %d"%row,782,y,15,color,114,HORIZONTAL_ALIGNMENT_RIGHT)
+		draw_rect(Rect2(674,y+5,222,2),LINE)
+		draw_rect(Rect2(674,y+5,222*minf(1,float(row[0])/maxi(1,row[1])),2),color)
+
 func draw_field() -> void:
 	var n: int = ui.planet
 	if ui.space.zoom > 1 or ui.space.landed:
@@ -129,9 +148,7 @@ func draw_field() -> void:
 		button("land",Rect2(30,136,202,52),Color("104359"),CYAN,12)
 		var caption = ui.localize("Yörüngeye dön","Return to orbit") if ui.space.landed else ui.localize("Ay’a iniş yap","Land on Moon")
 		centered(caption,131,169,19,WHITE,192)
-	box(Rect2(675,126,219,76),Color("091327ed"),LINE,12)
-	centered("O₂   %d L/s" % g.oxygen(),784,155,19,GREEN,210)
-	centered(ui.localize("Gelişim  +%d%% tık","Growth  +%d%% click") % g.development(),784,184,16,WHITE,208)
+	draw_support()
 	centered(ui.localize("S E V İ Y E   %02d","L E V E L   %02d") % (n+1), 460, 154, 16, CYAN, 170)
 	for side in [-1, 1]:
 		draw_line(Vector2(460 + side * 88, 148), Vector2(460 + side * 159, 148), Color("41738d"), 1)
@@ -148,7 +165,7 @@ func draw_field() -> void:
 		button("in" if side>0 else "out",Rect2(zx-19,711,38,38),PANEL,LINE)
 		centered("+" if side>0 else "−",zx,738,25,WHITE,37)
 	centered("%.1f×"%ui.space.zoom,800,737,18,WHITE,70)
-	centered(ui.localize("Sürükle: döndür   •   Tekerlek: yakınlaştır   •   Tesis simgesi: incele","Drag to rotate   •   Scroll to zoom   •   Select facility icon to inspect"),365,735,17,CYAN,674)
+	centered(ui.localize("WASD: hareket   •   Q/E: alçal/yüksel   •   Sürükle: döndür","WASD: move   •   Q/E: down/up   •   Drag: rotate") if ui.space.landed else ui.localize("Sürükle: döndür   •   Tekerlek: yakınlaştır   •   Tesis simgesi: incele","Drag to rotate   •   Scroll to zoom   •   Select facility icon to inspect"),365,735,17,CYAN,674)
 	box(Rect2(41, 779, 838, 90), Color("0b142bea"), Color("304368"), 16)
 	for x in [326, 595]:
 		draw_rect(Rect2(x, 802, 1, 44), LINE)
@@ -176,15 +193,18 @@ func draw_shop() -> void:
 		var x := 1163 + j * 86
 		button(key, Rect2(x, 192, 78, 38), Color("153a50") if active else PANEL, CYAN if active else LINE)
 		centered(key, x + 39, 218, 18, CYAN if active else MUTED, 76)
-	for j in 6:
-		var id: int = E.UPGRADES[j] if ui.tab == 2 else E.UNITS[ui.tab*6+j]
+	var items: Array = [E.COLONY,E.UNITS.slice(6),E.UPGRADES][ui.tab]
+	for j in items.size():
+		var id: int = items[j]
 		var shift := float(presses.get("buy_%d" % id,0))
-		draw_set_transform(Vector2(position.x,0)+Vector2(1180,285+86*j)*(.04*shift)+Vector2(0,4*shift),0,Vector2.ONE*(1-.04*shift))
-		draw_item(id,246+86*j)
+		var y := 246+j*(65 if ui.tab==0 else 86)
+		var h := 61 if ui.tab==0 else 78
+		draw_set_transform(Vector2(position.x,0)+Vector2(1180,y+h/2.)*(.04*shift)+Vector2(0,4*shift),0,Vector2.ONE*(1-.04*shift))
+		draw_item(id,y,h)
 	draw_set_transform(Vector2(position.x,0))
 	draw_prestige()
 
-func draw_item(i: int, y: int) -> void:
+func draw_item(i: int, y: int, h: int) -> void:
 	var key := "buy_%d" % i
 	var locked := not g.unlocked(i)
 	var count := g.quantity(i, ui.mode)
@@ -192,16 +212,21 @@ func draw_item(i: int, y: int) -> void:
 	var ready := not locked and price <= g.credits and count > 0
 	var line := Color("317582") if ready else LINE
 	var surface := Color("10283d") if ready else PANEL
-	button(key, Rect2(942, y, 476, 78), surface, line, 11)
-	if i in E.UNITS:
-		icon("unit%d" % E.UNITS.find(i), 987, y + 39, 82, Color(.83,.86,1) if locked else Color.WHITE)
+	button(key, Rect2(942, y, 476, h), surface, line, 11)
+	y -= int((78-h)/2.)
+	if i in E.UNITS or i>=18:
+		icon("unit%d" % (i-6 if i>=18 else E.UNITS.find(i)), 987, y + 39, h, Color(.83,.86,1) if locked else Color.WHITE)
 	else:
 		icon(["pointer","target","chart","bolt","pick","fleet"][E.UPGRADES.find(i)], 987, y + 39, 36, [CYAN,GOLD,GREEN][i%3])
 	text(E.NAMES[i], 1032, y + 33, 20, Color("bfcae1") if locked else WHITE, 233)
 	var level: int = g.levels[i]
 	var info := ""
-	if i in E.UNITS:
-		info = ui.localize("+%s/sn","+%s/s") % E.fmt(g.production(i, level + count) - g.production(i, level))
+	if i == 18:
+		info = ui.localize("+%d yatak","+%d beds")%(4*count)
+	elif i == 19:
+		info = ui.localize("+%d kişi","+%d crew")%count
+	elif i in E.UNITS:
+		info = ui.localize("+%s/sn","+%s/s") % E.fmt((g.production(i, level + count) - g.production(i, level))*g.crew_bonus())
 	elif i == 6:
 		info = "×" + ("1.65" if count == 1 else E.fmt(pow(1.65, count))) + ui.localize(" güç"," power")
 	elif i == 7:
@@ -340,8 +365,8 @@ func draw_menu() -> void:
 	draw_texture_rect(ui.solar.get_texture(),Rect2(0,118,1440,620),false)
 	centered("S O L A R   S Y S T E M",720,93,54,WHITE,960)
 	centered("M  I  N  I  N  G",720,146,33,GOLD,640)
-	var actions := ["new","load","settings"]
-	var captions := [ui.localize("Yeni Oyun","New Game"),ui.localize("Kayıtlar","Saved Games"),ui.localize("Ayarlar","Settings")]
+	var actions := ["new","load","settings","quit"]
+	var captions := [ui.localize("Yeni Oyun","New Game"),ui.localize("Kayıtlar","Saved Games"),ui.localize("Ayarlar","Settings"),ui.localize("Oyundan Çık","Quit Game")]
 	if ui.slot >= 0:
 		actions.push_front("start")
 		captions.push_front(ui.localize("Devam Et","Continue"))
@@ -359,6 +384,7 @@ func translate_text(s: String) -> String:
 	return EN.get(s,s)
 
 const EN := {
+	"Cam Yaşam Alanı":"Glass Habitat","Astronot":"Astronaut",
 	"DERİN UZAY":"DEEP SPACE","MADENCİLİĞİ":"MINING","Devam et":"Continue","Oyuna başla":"Play",
 	"Ayarlar":"Settings","Tam ekran  •  F11":"Fullscreen  •  F11","Ses efektleri":"Sound effects",
 	"Hareket ve sarsıntı":"Motion and shake","Açık":"On","Kapalı":"Off","Şimdi kaydet":"Save now",
