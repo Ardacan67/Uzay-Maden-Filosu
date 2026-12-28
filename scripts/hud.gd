@@ -140,10 +140,15 @@ func draw_support() -> void:
 		draw_rect(Rect2(674,y+5,222*minf(1,float(row[0])/maxi(1,row[1])),2),color)
 
 func draw_field() -> void:
+	if ui.walking():
+		box(Rect2(96,805,728,52),Color("091327df"),LINE,14)
+		var state := str(ui.localize("KOŞU","RUN")) if ui.space.colony.walker.running else str(ui.localize("ASTRONOT","ASTRONAUT"))
+		centered(state+"    •    "+ui.localize("WASD: yürü    Shift: koş    Fare: bak    F: dön    Esc: ayarlar","WASD: walk    Shift: run    Mouse: look    F: exit    Esc: settings"),460,837,18,CYAN,706)
+		return
 	var n: int = ui.planet
 	if ui.space.zoom > 1 or ui.space.landed:
 		box(Rect2(258,122,404,88),Color("091327df"),LINE,16)
-		box(Rect2(23,706,877,51),Color("091327df"),LINE,14)
+		box(Rect2(23,732,877,51),Color("091327df"),LINE,14)
 	if n == 0:
 		button("land",Rect2(30,136,202,52),Color("104359"),CYAN,12)
 		var caption = ui.localize("Yörüngeye dön","Return to orbit") if ui.space.landed else ui.localize("Ay’a iniş yap","Land on Moon")
@@ -162,10 +167,11 @@ func draw_field() -> void:
 			icon("lock" if n+side>ui.unlocked_world() else "next",0,0,22,CYAN)
 			draw_set_transform(Vector2.ZERO)
 		var zx: int = 800+side*62
-		button("in" if side>0 else "out",Rect2(zx-19,711,38,38),PANEL,LINE)
-		centered("+" if side>0 else "−",zx,738,25,WHITE,37)
-	centered("%.1f×"%ui.space.zoom,800,737,18,WHITE,70)
-	centered(ui.localize("WASD: hareket   •   Q/E: alçal/yüksel   •   Sürükle: döndür","WASD: move   •   Q/E: down/up   •   Drag: rotate") if ui.space.landed else ui.localize("Sürükle: döndür   •   Tekerlek: yakınlaştır   •   Tesis simgesi: incele","Drag to rotate   •   Scroll to zoom   •   Select facility icon to inspect"),365,735,17,CYAN,674)
+		button("in" if side>0 else "out",Rect2(zx-19,737,38,38),PANEL,LINE)
+		centered("+" if side>0 else "−",zx,764,25,WHITE,37)
+	centered(("%.2f×" if ui.space.zoom < 1 else "%.1f×")%ui.space.zoom,800,763,18,WHITE,70)
+	centered(ui.localize("WASD • Q/E: yükseklik • Sürükle: döndür • Astronota tıkla","WASD • Q/E: height • Drag: rotate • Click an astronaut") if ui.space.landed else ui.localize("Sürükle: döndür   •   Tekerlek: yakınlaştır   •   Tesis simgesi: incele","Drag to rotate   •   Scroll to zoom   •   Select facility icon to inspect"),365,761,17,CYAN,674)
+	draw_set_transform(Vector2(129,244),0,Vector2(.72,.72))
 	box(Rect2(41, 779, 838, 90), Color("0b142bea"), Color("304368"), 16)
 	for x in [326, 595]:
 		draw_rect(Rect2(x, 802, 1, 44), LINE)
@@ -175,6 +181,8 @@ func draw_field() -> void:
 		icon(["pointer","target","bolt"][i], x, 824, 32, col)
 		text(["TIKLAMA GÜCÜ","KRİTİK ŞANSI","KRİTİK HASAR"][i], x + 35, 817, 15, MUTED)
 		text(["+" + E.fmt(g.power()), ui.localize("%%%d","%d%%") % g.chance(), "×%d" % g.critical()][i], x + 35, 849, 27, WHITE, 165)
+
+	draw_set_transform(Vector2.ZERO)
 
 func draw_shop() -> void:
 	draw_rect(Rect2(920, 100, 520, 800 + position.y), Color("0b1225"))
@@ -297,8 +305,14 @@ func draw_dialog() -> void:
 			if i == 3:
 				value = "English" if on else "Türkçe"
 			text(value,810,y+30,19,GREEN if on or i==3 else MUTED,155,HORIZONTAL_ALIGNMENT_RIGHT)
-		button("save", Rect2(455, 563, 530, 53), Color("15796f"), GREEN)
-		centered("Şimdi kaydet", 720, 598, 21, WHITE, 500)
+		if not ui.menu:
+			button("main_menu",Rect2(455,563,254,53),PANEL,LINE)
+			centered(ui.localize("Ana Menü","Main Menu"),582,598,20,WHITE,240)
+			button("save",Rect2(721,563,264,53),Color("15796f"),GREEN)
+			centered("Şimdi kaydet",853,598,20,WHITE,250)
+		else:
+			button("back",Rect2(455,563,530,53),PANEL,LINE)
+			centered(ui.localize("Geri","Back"),720,598,20,WHITE,500)
 	else:
 		text("Bu turda kazanılan kredi", 456, 368, 19, MUTED)
 		text(E.fmt(g.earned), 765, 368, 21, GOLD, 215, HORIZONTAL_ALIGNMENT_RIGHT)

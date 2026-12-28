@@ -145,7 +145,7 @@ func select_slot(index: int, fresh: bool) -> void:
 	if space:
 		space.set_sector(0)
 		space.set_sector(game.sector())
-		space.set_crew(game.levels[18],game.levels[19])
+		space.set_population(game.levels)
 		space.set_planet(planet)
 		space.set_zoom(1)
 	dialog = ""
@@ -170,6 +170,8 @@ func save_game() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		holding = false
+		if walking():
+			space.colony.disembark(space.zoom)
 	if what in [NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT]:
 		save_game()
 
@@ -224,6 +226,21 @@ func action_at(pos: Vector2) -> String:
 		return "mine"
 	return ""
 
+func walking() -> bool:
+	return space != null and space.landed and space.colony.walker.person != null
+
+func _input(event: InputEvent) -> void:
+	if not walking() or dialog != "":
+		return
+	if event is InputEventMouseMotion:
+		space.colony.walker.look(event.screen_relative)
+	elif event is InputEventKey and event.keycode in [KEY_ESCAPE,KEY_F11]:
+		return
+	elif event is InputEventKey and event.keycode == KEY_F and event.pressed and not event.echo:
+		space.colony.disembark(space.zoom)
+		hud.queue_redraw()
+	get_viewport().set_input_as_handled()
+
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and not menu and dialog == "" and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 		if Rect2(-offset.x,100,920+2*offset.x,680).has_point(event.position-offset):
@@ -255,7 +272,11 @@ func _gui_input(event: InputEvent) -> void:
 				activate(action,point)
 		else:
 			if holding and not rotating and action == "mine" and point.distance_to(origin) < 6:
-				activate("mine",point)
+				var uv: Vector2 = (point-space.CENTER)/space.frame_size+Vector2(.5,.5)
+				if space.landed and space.colony.board(uv*Vector2(space.world.size)):
+					hud.queue_redraw()
+				else:
+					activate("mine",point)
 			holding = false
 			rotating = false
 			mouse_default_cursor_shape = CURSOR_POINTING_HAND if action != "" else CURSOR_ARROW
@@ -266,14 +287,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		holding = false
 		if event.keycode == KEY_F11:
 			toggle_screen()
-		elif event.keycode == KEY_ESCAPE and dialog == "":
-			if menu:
-				activate("start")
-			else:
-				menu = true
-				space.visible = false
 		elif event.keycode == KEY_ESCAPE:
-			dialog = ""
+			if dialog != "":
+				activate("close")
+			elif not menu:
+				activate("settings")
 		elif event.keycode == KEY_SPACE and dialog == "":
 			if menu:
 				activate("start")
@@ -312,7 +330,7 @@ func activate(action: String, pos := Vector2.ZERO) -> void:
 				add_child(space)
 				move_child(space,0)
 				space.set_sector(game.sector())
-				space.set_crew(game.levels[18],game.levels[19])
+				space.set_population(game.levels)
 				space.set_planet(planet)
 			menu = false
 			space.visible = true
@@ -351,14 +369,25 @@ func activate(action: String, pos := Vector2.ZERO) -> void:
 			if space:
 				space.motion = motion
 			save_game()
-		"settings", "prestige":
-			dialog = action
-		"close":
+		"main_menu":
+			if walking():
+				space.colony.disembark(space.zoom)
+			save_game()
 			dialog = ""
+			menu = true
+			space.visible = false
+		"settings", "prestige":
+			if walking():
+				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+			dialog = action
+		"close", "back":
+			dialog = ""
+			if walking():
+				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		"save":
 			save_game()
 			toast("Oyun kaydedildi" if save_ok else "Kayıt yazılamadı")
-			dialog = ""
+			activate("close")
 		"confirm":
 			if dialog == "prestige" and game.prestige():
 				space.set_sector(0)
@@ -405,14 +434,14 @@ func purchase(i: int) -> void:
 	if not game.buy(i, mode):
 		toast("En yüksek seviye" if game.quantity(i, mode) == 0 else "Yeterli kredi yok")
 		return
+	if i in Economy.COLONY:
+		space.set_population(game.levels)
 	if i >= 18:
-		space.set_crew(game.levels[18],game.levels[19])
 		if space.landed and previous_level == 0:
 			space.inspect_site(i-12)
 		sound.cue("buy")
 	elif game.sector() > old_sector:
 		space.set_sector(game.sector())
-		space.set_crew(game.levels[18],game.levels[19])
 		if space.landed and game.sector() <= 6:
 			space.inspect_site(game.sector()-1)
 		elif game.sector() in MILESTONES and not space.landed:

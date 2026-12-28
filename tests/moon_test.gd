@@ -62,6 +62,40 @@ func run(ui: Main, stage: Node) -> void:
 	ui.purchase(19)
 	check(ui.space.colony.sites[6].visible and ui.space.colony.sites[7].visible,"housing and crew")
 	check(ui.space.colony.crew[0].players.size()==1,"animated astronaut")
+	var settlement = ui.space.colony
+	ui.space.set_zoom(.2)
+	check(ui.space.zoom < .5,"wide view")
+	var sky_offset: Vector3 = settlement.earth.position-settlement.eye.position
+	ui.space.drag(Vector2(44,28))
+	check(sky_offset.is_equal_approx(settlement.earth.position-settlement.eye.position),"Earth has no terrain parallax")
+	settlement.update_view(1.,ui.space.zoom)
+	var start: Vector3 = settlement.crew[0].position
+	settlement.update_view(2.,ui.space.zoom)
+	check(start.distance_to(settlement.crew[0].position) > .5,"crew patrol")
+	var walker = settlement.walker
+	walker.enter(settlement.crew[0])
+	walker.heading = 0
+	var origin: Vector3 = walker.position
+	walker.advance(.1,Vector3.FORWARD,false,settlement.districts)
+	var step: Vector3 = walker.position
+	walker.advance(.1,Vector3.FORWARD,true,settlement.districts)
+	check(step.distance_to(walker.position)>origin.distance_to(step) and walker.running,"sprint faster than walk")
+	check(walker.hands[0].position.y!=walker.hands[1].position.y,"arm swing")
+	var esc := InputEventKey.new()
+	esc.keycode = KEY_ESCAPE
+	esc.pressed = true
+	ui._unhandled_key_input(esc)
+	check(ui.dialog=="settings" and ui.walking() and not ui.menu,"settings while walking")
+	ui._unhandled_key_input(esc)
+	check(ui.dialog=="" and ui.walking(),"resume walking")
+	settlement.disembark(ui.space.zoom)
+	ui._unhandled_key_input(esc)
+	check(ui.dialog=="settings" and not ui.menu,"settings on surface")
+	ui.activate("close")
+	settlement.populate([15,4,4,3,6,4,25,48])
+	check(settlement.districts[6].size()==25 and settlement.crew.size()==48,"expanded settlement")
+	settlement.populate(ui.space.population)
+	check(not settlement.crew[1].visible,"hide surplus after reload")
 	ui.activate("land")
 	check(ui.space.camera.current and ui.space.globe.visible,"return to orbit")
 	ui.activate("land")

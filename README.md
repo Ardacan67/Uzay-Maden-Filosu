@@ -62,6 +62,18 @@ Ay dokuları [NASA Scientific Visualization Studio, CGI Moon Kit](https://svs.gs
 ### Ay kolonisi
 Ay’a iniş yapıldıktan sonra WASD ile hareket edilir. Q alçaltır, E yükseltir. Sol tuşla sürüklemek kamerayı döndürür. Tekerlek yakınlaştırır. Satın alınan tesisin simgesi kamerayı tesise taşır.
 
-Her astronot 3 kW güç, 4 L/s oksijen, günde 2 tarım ve 1 protein porsiyonu ile 1 yatak kullanır. En düşük karşılama oranı yaşanabilirliği belirler. Her yaşam alanı 4 yatak sağlar. Tam kapasitede her astronot gelire %10 ekler. Eksik kaynaklar bu bonusu yaşanabilirlik oranında azaltır. Görsel sınır 12 astronot ve 4 konuttur. Kaynak hesabı tüm nüfusu kapsar.
+Her astronot 3 kW güç, 4 L/s oksijen, günde 2 tarım ve 1 protein porsiyonu ile 1 yatak kullanır. En düşük karşılama oranı yaşanabilirliği belirler. Her yaşam alanı 4 yatak sağlar. Tam kapasitede her astronot gelire %10 ekler. Eksik kaynaklar bu bonusu yaşanabilirlik oranında azaltır. Görsel sınır 48 astronot ve 25 konuttur. Kaynak hesabı tüm nüfusu kapsar.
 
 Astronot modeli [assetfactory – Astronaut rigged and animated](https://sketchfab.com/3d-models/astronaut-rigged-and-animated-f45039084a674080b42f5e171fd4f04c) için model dosyasında [Sketchfab Standard](https://sketchfab.com/licenses) lisansı belirtilmiştir. Model projenin genel lisansına dahil değildir.
+
+### Yerleşim ve model kaynakları
+Ay yüzeyinde kamera 0,25× seviyesine kadar uzaklaşır. Astronot simgesine tıklamak ilk astronotu takip eder. WASD ile serbest kameraya dönülür. Tesisler seviyeleriyle birlikte ayrı sıralara yayılır. Görsel sınırlar 15 panel dizisi, 3 tarım serası, 6 hayvancılık serası ve diğer üretim tesislerinin her biri için 4 birimdir.
+
+Aşağıdaki modeller oyun için Godot kaynaklarına dönüştürüldü. Her biri kendi lisansına tabidir.
+
+- [Solar Panel low poly](https://sketchfab.com/3d-models/solar-panel-low-poly-be81ba18edb04e03a68954d1ae680a6d) — adventurer, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Paneller ölçeklendirildi ve taşıyıcılara takıldı.
+- [Greenhouse Park FBX Free](https://sketchfab.com/3d-models/greenhouse-park-fbx-free-b4fde1d1b8bc4cdd9002ddad4dbfb9c9) — Nicholas-3D, [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Ticari olmayan kullanım içindir. Dış arazi ve çalılar çıkarıldı. Malzemeler birleştirildi, dokular küçültüldü ve cam değiştirildi. Hayvancılık sürümünde masa ve bitkilerin yerine bölmeler eklendi.
+- [Hospital Bed](https://sketchfab.com/3d-models/hospital-bed-ca42ed2eaf2a489980b2f86550096932) — mythicalbat-, [Sketchfab Standard](https://sketchfab.com/licenses). Yatak parçaları malzemeye göre birleştirildi ve konuta uyarlandı.
+
+### Astronot kontrolü
+Ay yüzeyindeki bir astronota tıklayarak gözünden bakabilirsin. Fareyle yönel, WASD ile yürü ve Shift basılıyken koş. F ile yüzey kamerasına dön. Esc ayarları açar ve tekrar basıldığında kapatır. Ana menüye geçmek için Ayarlar içindeki Ana Menü düğmesini kullan.

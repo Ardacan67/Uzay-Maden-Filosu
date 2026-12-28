@@ -10,14 +10,12 @@ var camera := Camera3D.new()
 var surface := ShaderMaterial.new()
 var band := Node3D.new()
 var colony
-var homes := 0
-var people := 0
+var population := [0,0,0,0,0,0,0,0]
 
-func set_crew(housing: int, population: int) -> void:
-	homes = housing
-	people = population
-	if colony:
-		colony.populate(homes,people)
+func set_population(levels: Array) -> void:
+	population = levels.slice(0,6)+levels.slice(18,20)
+	if colony and landed:
+		colony.populate(population)
 
 var landed := false
 var sun := DirectionalLight3D.new()
@@ -39,9 +37,10 @@ func land(value: bool) -> void:
 			colony.eye.environment = camera.environment
 		colony.visible = true
 		colony.sync(stations.size())
-		colony.populate(homes,people)
+		colony.populate(population)
 		colony.target = Vector3.UP*1.35
-		colony.pitch = .18
+		colony.pitch = .047
+		colony.tracking = false
 		colony.yaw = 0.
 		colony.eye.make_current()
 	elif colony:
@@ -130,7 +129,7 @@ func set_planet(index: int) -> void:
 	set_zoom(1.0)
 
 func set_zoom(value: float) -> void:
-	zoom = clampf(value,1,5)
+	zoom = clampf(value,.25 if landed else 1.,5)
 	if zoom < 5:
 		camera.position = Vector3(0,0,4)
 	camera.size = frame_size.y/(RADIUS*zoom)
@@ -141,10 +140,13 @@ func set_zoom(value: float) -> void:
 func inspect_site(index: int) -> void:
 	if landed:
 		if index < 8:
+			colony.tracking = index == 7
 			colony.target = colony.PLOTS[index]+Vector3.UP
+			if index == 7:
+				colony.target = colony.crew[0].position+Vector3.UP
 			colony.yaw = .28
 			colony.pitch = .48
-			set_zoom(3.5)
+			set_zoom(2.1 if index in [3,4] else 3.5)
 			return
 		land(false)
 	if index >= stations.size():
@@ -168,7 +170,7 @@ func set_sector(count: int) -> void:
 	while stations.size() > count:
 		stations.pop_back().queue_free()
 	if count == 0:
-		set_crew(0,0)
+		population.fill(0)
 		globe.basis = Basis.IDENTITY
 		focusing = false
 	while stations.size() < count:
@@ -219,11 +221,10 @@ func _process(delta: float) -> void:
 			globe.basis = focus
 			focusing = false
 	if landed:
-		for site in colony.sites.slice(0,6)+colony.crew:
-			if site.visible:
-				site.animate(t)
-	for station in stations:
-		station.animate(t)
+		colony.update_view(t,zoom)
+	else:
+		for station in stations:
+			station.animate(t)
 	flash = maxf(0,flash-delta*5)
 	var shake := Vector2.from_angle(t*94)*flash*.012/zoom if motion else Vector2.ZERO
 	camera.h_offset = shake.x
