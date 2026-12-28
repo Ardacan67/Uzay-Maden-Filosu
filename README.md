@@ -76,4 +76,6 @@ Aşağıdaki modeller oyun için Godot kaynaklarına dönüştürüldü. Her bir
 - [Hospital Bed](https://sketchfab.com/3d-models/hospital-bed-ca42ed2eaf2a489980b2f86550096932) — mythicalbat-, [Sketchfab Standard](https://sketchfab.com/licenses). Yatak parçaları malzemeye göre birleştirildi ve konuta uyarlandı.
 
 ### Astronot kontrolü
-Ay yüzeyindeki bir astronota tıklayarak gözünden bakabilirsin. Fareyle yönel, WASD ile yürü ve Shift basılıyken koş. F ile yüzey kamerasına dön. Esc ayarları açar ve tekrar basıldığında kapatır. Ana menüye geçmek için Ayarlar içindeki Ana Menü düğmesini kullan.
+Ay yüzeyindeki bir astronota tıklayarak gözünden bakabilirsin. Fareyle yönel, WASD ile yürü ve Shift basılıyken koş. Boşluk ile düşük yerçekiminde zıpla. F ile yüzey kamerasına dön. Esc ayarları açar ve tekrar basıldığında kapatır. Ana menüye geçmek için Ayarlar içindeki Ana Menü düğmesini kullan.
+
+Astronot görünümünde sadece üst bilgi çubuğu kalır. Tarım serasının turuncu işaretli iki kapısı arasındaki koridordan yürüyerek geçebilirsin. Koloni sakinleri tesislerde kısa molalar verip kendi yaşam alanlarına döner. Tarım serasının bitki ve masa yerleşimi orta geçit açmak için değiştirildi. Birinci şahıs eldivenleri assetfactory astronot modelinin ön kol ve el geometrisinden alındı.

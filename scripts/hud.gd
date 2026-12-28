@@ -80,6 +80,12 @@ func _draw() -> void:
 			zones.clear()
 			draw_dialog()
 		return
+	if ui.walking():
+		draw_header()
+		if ui.dialog != "":
+			zones.clear()
+			draw_dialog()
+		return
 	draw_set_transform(Vector2(position.x,0))
 	draw_shop()
 	for key in zones:
@@ -140,11 +146,6 @@ func draw_support() -> void:
 		draw_rect(Rect2(674,y+5,222*minf(1,float(row[0])/maxi(1,row[1])),2),color)
 
 func draw_field() -> void:
-	if ui.walking():
-		box(Rect2(96,805,728,52),Color("091327df"),LINE,14)
-		var state := str(ui.localize("KOŞU","RUN")) if ui.space.colony.walker.running else str(ui.localize("ASTRONOT","ASTRONAUT"))
-		centered(state+"    •    "+ui.localize("WASD: yürü    Shift: koş    Fare: bak    F: dön    Esc: ayarlar","WASD: walk    Shift: run    Mouse: look    F: exit    Esc: settings"),460,837,18,CYAN,706)
-		return
 	var n: int = ui.planet
 	if ui.space.zoom > 1 or ui.space.landed:
 		box(Rect2(258,122,404,88),Color("091327df"),LINE,16)

@@ -71,26 +71,45 @@ func module(key: String, point: Vector3, dimensions: Vector3) -> MeshInstance3D:
 	return obj
 
 func greenhouse(farm: bool) -> void:
-	var parts := ["WhiteMetal","Glass_Rough","WetConcrete"]
+	var parts := ["WhiteMetal","WetConcrete"]
 	if not farm:
 		parts.append_array(["Plants","Tables"])
 	for key in parts:
 		var obj := module(key,Vector3(.96,.01,0),Vector3(.08,.097,.06))
 		obj.rotation.y = PI/2
-		if key=="Glass_Rough":
-			obj.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if key=="WhiteMetal" and not farm:
+			var frame := ShaderMaterial.new()
+			frame.shader = preload("res://scripts/door.gdshader")
+			obj.material_override = frame
+	var glass := ShaderMaterial.new()
+	glass.shader = preload("res://scripts/pane.gdshader")
+	for side in [-1,1]:
+		pane(glass,Vector3(0,.195,.63*side),Vector3(1.92,.38,.003))
+		pane(glass,Vector3(0,.526,.316*side),Vector3(1.93,.003,.69)).rotation.x = side*.41
+		if farm:
+			pane(glass,Vector3(.96*side,.195,0),Vector3(.003,.38,1.26))
+		else:
+			for edge in [-1,1]:
+				pane(glass,Vector3(.96*side,.195,edge*.4),Vector3(.003,.38,.46))
+				block(self,Vector3(.96*side,.215,edge*.17),Vector3(.025,.43,.021),STEEL)
+			block(self,Vector3(.96*side,.43,0),Vector3(.025,.025,.36),ORANGE)
 	if not farm:
 		return
 	block(self,Vector3(0,.023,0),Vector3(1.87,.024,1.21),Color("a68450"))
-	for z in [-.54,0,.54]:
+	for z in [-.54,.54]:
 		block(self,Vector3(0,.125,z),Vector3(1.84,.025,.025),WHITE)
+	block(self,Vector3(0,.065,0),Vector3(1.81,.065,.165),STEEL)
+	for z in [-.084,.084]:
+		block(self,Vector3(0,.109,z),Vector3(1.83,.053,.014),WHITE)
+	for n in 32:
+		oval(self,Vector3(-.846+n*.054,.106,0),Vector3(.09,.052,.147),Color("aea349") if n%2 else Color("dac17a"))
 	for i in 4:
 		var cow := model(COW_PATH)
 		add_child(cow)
 		livestock.append(cow)
-		cow.scale = Vector3.ONE*.235
-		cow.position = Vector3(-.38+i%2*.76,.035,-.27 if i<2 else .27)
-		cow.rotation.y = 1.27 if i%2 else -1.27
+		cow.scale = Vector3.ONE*.192
+		cow.position = Vector3(-.38+i%2*.76,.035,-.329 if i<2 else .329)
+		cow.rotation.y = 0. if i<2 else PI
 		var player := cow.find_child("AnimationPlayer",true,false) as AnimationPlayer
 		if player:
 			player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
@@ -216,3 +235,14 @@ func walk(time: float) -> void:
 		var angle := stride+(PI if joint[2] else 0.)
 		var swing := -.46*maxf(0,sin(angle)) if joint[3] else .35*cos(angle)
 		rig.set_bone_pose_rotation(joint[0],joint[1]*Quaternion(Vector3.RIGHT,swing))
+
+func pane(material: Material, point: Vector3, size: Vector3) -> MeshInstance3D:
+	var panel := block(self,point,size,WHITE)
+	panel.material_override = material
+	panel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return panel
+
+func rest(time: float) -> void:
+	animate(time)
+	for joint in joints:
+		rig.set_bone_pose_rotation(joint[0],joint[1])

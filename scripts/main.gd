@@ -236,6 +236,8 @@ func _input(event: InputEvent) -> void:
 		space.colony.walker.look(event.screen_relative)
 	elif event is InputEventKey and event.keycode in [KEY_ESCAPE,KEY_F11]:
 		return
+	elif event is InputEventKey and event.keycode == KEY_SPACE and event.pressed and not event.echo:
+		space.colony.walker.jump()
 	elif event is InputEventKey and event.keycode == KEY_F and event.pressed and not event.echo:
 		space.colony.disembark(space.zoom)
 		hud.queue_redraw()
